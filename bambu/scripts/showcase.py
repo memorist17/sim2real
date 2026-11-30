@@ -39,6 +39,14 @@ SHOTS = [  # name, pose, azimuth, elevation, distance mm, lookat z
     ("07-arm-closeup", "stand", 75, 8, 230, 40),
     ("08-tucked", "tuck", 140, -22, 420, 50),
 ]
+DARK_SHOTS = [  # black background, high three-quarter views
+    ("d1-front-left", "stand", 145, -38, 440, 40),
+    ("d2-front-right", "stand", 215, -38, 440, 40),
+    ("d3-back-left", "stand", 35, -40, 440, 40),
+    ("d4-front-high", "stand", 180, -50, 430, 40),
+    ("d5-side-high", "stand", 100, -45, 430, 40),
+    ("d6-tucked", "tuck", 145, -40, 430, 40),
+]
 
 
 def colored_meshes(model, params, pose_name):
@@ -64,7 +72,7 @@ def export_glb(meshes, path):
     scene.export(path)
 
 
-def studio(meshes, floor_z):
+def studio(meshes, floor_z, dark=False):
     spec = mujoco.MjSpec()
     v = spec.visual
     v.global_.offwidth, v.global_.offheight = 3200, 2400
@@ -76,13 +84,19 @@ def studio(meshes, floor_z):
     v.headlight.diffuse = [0.25, 0.25, 0.25]
     v.headlight.specular = [0.05, 0.05, 0.05]
     spec.add_texture(name="sky", type=mujoco.mjtTexture.mjTEXTURE_SKYBOX, builtin=mujoco.mjtBuiltin.mjBUILTIN_GRADIENT,
-                     rgb1=[0.96, 0.96, 0.97], rgb2=[0.96, 0.96, 0.97], width=256, height=256)
+                     rgb1=[0.0] * 3 if dark else [0.96, 0.96, 0.97], rgb2=[0.0] * 3 if dark else [0.96, 0.96, 0.97],
+                     width=256, height=256)
     w = spec.worldbody
     w.add_light(pos=[0.3, -0.25, 0.9], dir=[-0.3, 0.25, -0.9], diffuse=[0.75, 0.75, 0.72],
                 specular=[0.2, 0.2, 0.2], castshadow=True, type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL)
     w.add_light(pos=[-0.6, 0.5, 0.5], dir=[0.6, -0.5, -0.5], diffuse=[0.25, 0.26, 0.3], castshadow=False,
                 type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL)
-    w.add_geom(type=mujoco.mjtGeom.mjGEOM_PLANE, size=[20, 20, 0.01], pos=[0, 0, floor_z / 1000], rgba=[0.93, 0.93, 0.94, 1])
+    spec.add_material(name="floor", specular=0.0, shininess=0.0, reflectance=0.0)
+    w.add_geom(type=mujoco.mjtGeom.mjGEOM_PLANE, size=[20, 20, 0.01], pos=[0, 0, floor_z / 1000], material="floor",
+               rgba=[0.035, 0.035, 0.04, 1] if dark else [0.93, 0.93, 0.94, 1])
+    if dark:  # cool rim light from behind so the white edges separate from the black
+        w.add_light(pos=[-0.5, 0.0, 0.4], dir=[0.8, 0.0, -0.45], diffuse=[0.35, 0.38, 0.45], castshadow=False,
+                    type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL)
     for i, (_, mesh, rgba) in enumerate(meshes):
         spec.add_mesh(name=f"m{i}", uservert=(mesh.vertices / 1000).ravel().tolist(),
                       userface=mesh.faces.ravel().tolist(), inertia=mujoco.mjtMeshInertia.mjMESH_INERTIA_SHELL)
@@ -90,10 +104,10 @@ def studio(meshes, floor_z):
     return spec.compile()
 
 
-def render_shots(model_by_pose, out):
+def render_shots(model_by_pose, out, shots=SHOTS):
     out.mkdir(parents=True, exist_ok=True)
     names = []
-    for name, pose, az, el, dist, look in SHOTS:
+    for name, pose, az, el, dist, look in shots:
         mj = model_by_pose[pose]
         data = mujoco.MjData(mj)
         mujoco.mj_forward(mj, data)
@@ -142,10 +156,13 @@ def main():
     export_glb(meshes["stand"], out / "sesame-dome-white.glb")
     mj = {pose: studio(meshes[pose], FLOOR[pose]) for pose in FLOOR}
     shots = render_shots(mj, out / "photos")
-    figs = "".join(f'<figure><a href="photos/{n}"><img src="photos/{n}" loading="lazy"></a>'
-                   f'<figcaption>{n[3:-4]}</figcaption></figure>' for n in shots)
+    dark = render_shots({pose: studio(meshes[pose], FLOOR[pose], dark=True) for pose in FLOOR},
+                        out / "photos-dark", DARK_SHOTS)
+    figs = "".join(f'<figure><a href="{d}/{n}"><img src="{d}/{n}" loading="lazy"></a>'
+                   f'<figcaption>{n[3:-4]}</figcaption></figure>'
+                   for d, names in (("photos", shots), ("photos-dark", dark)) for n in names)
     (out / "index.html").write_text(PAGE.replace("__FIGS__", figs))
-    print(json.dumps({"out": str(out.relative_to(BAMBU.parent)), "photos": shots,
+    print(json.dumps({"out": str(out.relative_to(BAMBU.parent)), "photos": shots + dark,
                       "glb_bytes": (out / "sesame-dome-white.glb").stat().st_size}, indent=1))
 
 
