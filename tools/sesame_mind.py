@@ -465,7 +465,7 @@ def spec_of(design):
 class ClaudeBrain:
     by = "claude"
 
-    def __init__(self, key=None, model="claude-opus-5-5", effort="low"):
+    def __init__(self, key=None, model="claude-haiku-5-5", effort="low"):
         try:
             import anthropic
         except ImportError:
@@ -591,7 +591,7 @@ DEFAULTS = {
     "reflex": "rules",  # rules | jev | llm
     "reflex_brain": "claude",  # claude | local (for reflex=llm)
     "designer": "claude",  # claude | local | none
-    "claude_model": "claude-opus-5-5",
+    "claude_model": "claude-haiku-5-5",
     "claude_reflex_model": "claude-haiku-5-5",
     "jev_url": JEV_CLOUD,
     "jev_model": "jev-latest",
