@@ -1477,7 +1477,7 @@ class Mind:
         finally:
             self.alone_playing = False
 
-    def alone_loop(self, quiet_s=20.0, rest_s=(15.0, 35.0), rng=random, sleep=time.sleep, clock=time.monotonic):
+    def alone_loop(self, quiet_s=20.0, rest_s=(4.0, 6.0), rng=random, sleep=time.sleep, clock=time.monotonic):
         """While solo play is on: after `quiet_s` without remarks or pads, play a combination,
         then rest a while before the next."""
         while True:
