@@ -29,23 +29,24 @@
 html { background: var(--night); color: var(--white); -webkit-text-size-adjust: 100% }
 body { margin: 0; font: 17px/1.55 var(--body); min-height: 100vh;
   background: radial-gradient(130% 60% at 50% 0%, #0F3A44 0%, var(--night) 64%) fixed }
-.wrap { max-width: 720px; margin: 0 auto; padding: 14px 16px 80px }
+.wrap { max-width: 720px; margin: 0 auto; padding: 12px 14px 80px }
 button, input { font: inherit }
 :focus-visible { outline: 3px solid var(--glass); outline-offset: 3px }
 
 /* top bar */
-.top { display: flex; justify-content: flex-end }
+.top { position: absolute; right: 12px; top: 10px; z-index: 1 }
+.wrap { position: relative }
 .lang { background: transparent; color: var(--mist); border: 2px solid var(--night-3); border-radius: 999px;
   padding: 6px 14px; font-size: 15px; cursor: pointer }
 
 /* hero: the wordmark and the talk button */
 .hero { text-align: center; padding: 6px 0 4px }
-.word { font-family: var(--display); font-weight: 400; font-size: clamp(56px, 19vw, 104px); line-height: .95; letter-spacing: .01em;
-  margin: 4px 0 2px; color: var(--pearl) }
-.fmf { font-family: var(--display); font-size: clamp(18px, 5.4vw, 26px); letter-spacing: .14em; color: var(--glass); margin: 0 0 8px }
+.word { font-family: var(--display); font-weight: 400; font-size: clamp(40px, 13vw, 72px); line-height: .95; letter-spacing: .01em;
+  margin: 0; color: var(--pearl) }
+.fmf { font-family: var(--display); font-size: clamp(14px, 4vw, 20px); letter-spacing: .14em; color: var(--glass); margin: 2px 0 10px }
 .fmf span { color: var(--mist); margin: 0 .35em }
 .tag { color: var(--mist); font-size: 17px; margin: 0 0 22px }
-.mic { display: block; width: min(86vw, 360px); min-height: 72px; margin: 18px auto 0; border-radius: 999px; border: 0; cursor: pointer;
+.mic { display: block; width: min(86vw, 360px); min-height: 60px; margin: 12px auto 0; border-radius: 999px; border: 0; cursor: pointer;
   background: radial-gradient(120% 160% at 30% 20%, #F7F0D8 0%, #A8E3CF 35%, var(--glass) 70%, #227F7B 100%);
   color: var(--ink); font-family: var(--display); font-size: clamp(24px, 7vw, 32px);
   line-height: 1.15; box-shadow: 0 8px 0 var(--glass-deep), 0 0 50px rgba(92, 205, 180, .22); transition: transform .08s, box-shadow .08s;
@@ -54,7 +55,8 @@ button, input { font: inherit }
 .mic.on::after { content: ""; position: absolute; inset: -10px; border-radius: 999px; border: 4px solid var(--pearl);
   animation: ring 1.2s ease-out infinite }
 @keyframes ring { from { transform: scale(.92); opacity: 1 } to { transform: scale(1.18); opacity: 0 } }
-.mic + .ear, .mic + .heard { margin-top: 26px }
+.mic + .ear, .mic + .heard { margin-top: 12px }
+.heard:empty { display: none }
 .heard { font-family: var(--display); font-size: clamp(26px, 7vw, 38px); line-height: 1.25; min-height: 1.3em; margin: 18px 0 0;
   word-break: break-word; color: var(--pearl) }
 
@@ -85,7 +87,11 @@ button, input { font: inherit }
 .mine[hidden] { display: none }
 .mine .tagline { font-size: 15px; font-weight: 700; color: var(--mist); margin: 0 0 -6px 4px }
 .mine .card { border: 2px solid var(--glass) }
-.rate { margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: var(--night-2); border: 1px solid var(--night-3) }
+.fb { margin-top: 14px; text-align: left }
+.fb .what { margin: 0 0 8px; font-size: 15px; color: var(--mist); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.fb .what b { color: var(--pearl) }
+.fb .idle { color: var(--mist); font-size: 14px; margin: 0; text-align: center }
+.rate { margin-top: 0; padding: 12px 14px; border-radius: 16px; background: var(--night-2); border: 1px solid var(--night-3) }
 .rate p { margin: 0 0 10px; font-weight: 700 }
 .rate .scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px }
 .rate button { padding: 10px 0; border-radius: 12px; border: 2px solid var(--glass-deep); background: transparent; color: var(--white);
@@ -172,14 +178,16 @@ details.table th:first-child, details.table td:first-child { text-align: left }
    drawn as the printed robot: the white lattice dome of the v3 shell over the frame and legs */
 .self { margin: 0 }
 .self .view { position: relative }
-.self .lead { font-size: 14px; margin: 8px 4px 0; text-align: left }
-.self .view { background: radial-gradient(90% 80% at 50% 45%, #17191d 0%, #060607 70%); border: 1px solid #1b1d22;
+.self .lead { font-size: 13px; margin: 6px 4px 0; text-align: left; line-height: 1.4 }
+.self .view { background: radial-gradient(26% 7% at 50% 80%, rgba(20, 40, 48, .28), rgba(20, 40, 48, 0)),
+  radial-gradient(120% 95% at 50% 25%, #F4F6F6 0%, #D5DDE0 55%, #AEBBC1 100%); border: 0;
   border-radius: 18px; overflow: hidden }
 .self svg { display: block; width: 100%; height: auto }
-.self canvas { display: block; width: 100%; aspect-ratio: 4 / 3 } .self canvas[hidden] { display: none }
-.self .now { position: absolute; left: 14px; bottom: 10px; margin: 0; font-weight: 700; color: var(--pearl); text-align: left;
-  text-shadow: 0 1px 6px #000 }
-#bodyView .grid { display: inline; fill: none; stroke: #16181c; stroke-width: 1 }
+.self canvas { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 42vh } .self canvas[hidden] { display: none }
+.self .now { position: absolute; left: 10px; bottom: 10px; margin: 0; padding: 3px 12px; border-radius: 999px; font-weight: 700;
+  font-size: 15px; color: var(--white); background: rgba(4, 22, 29, .72); text-align: left }
+.self .now:empty { display: none }
+#bodyView .grid { display: inline; fill: none; stroke: #d3d9dc; stroke-width: 1 }
 #bodyView .support { fill: rgba(255, 255, 255, .04); stroke: none }
 #bodyView .paw, #bodyView .pawup { display: none }
 #bodyView .face { stroke: rgba(0, 0, 0, .25); stroke-width: .5; stroke-linejoin: round }
@@ -192,7 +200,6 @@ details.table th:first-child, details.table td:first-child { text-align: left }
   <section class="hero" data-t-aria="talk">
     <h1 class="word">URASHIMA</h1>
     <p class="fmf" aria-label="form, move, function">FORM<span>·</span>MOVE<span>·</span>FUNC</p>
-    <p class="tag" data-t="tag"></p>
     <div class="self">
       <div class="view"><canvas id="bodyGL" hidden></canvas><svg id="bodyView" viewBox="-300 -330 600 450" role="img" data-t-aria="bodyTitle"><defs><marker id="arrow"
         viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0L10,5L0,10z" fill="#97B4B1"/></marker></defs>
@@ -205,11 +212,12 @@ details.table th:first-child, details.table td:first-child { text-align: left }
       <span class="label" id="earLabel"></span><span class="said" id="earSaid"></span>
       <div class="meter" id="earMeter" hidden><i id="earLevel"></i></div></div>
     <p class="heard" id="now" aria-live="polite"></p>
-    <div class="status" id="status" data-s="idle" aria-live="polite"><span class="dot"></span>
-      <div><span id="statusText"></span><small id="hint"></small></div></div>
-    <form class="type" id="say"><input id="text" maxlength="200" autocomplete="off" data-t-placeholder="placeholder"><button data-t="send"></button></form>
-    <button class="alone" id="alone" type="button" aria-pressed="false"></button>
-    <p class="alone-hint" data-t="aloneHint"></p>
+    <div class="fb" id="fb" aria-live="polite"></div>
+    <div hidden><!-- not shown on the guest page; kept so the scripts that fill them still run -->
+      <div class="status" id="status" data-s="idle"><span class="dot"></span><div><span id="statusText"></span><small id="hint"></small></div></div>
+      <form class="type" id="say"><input id="text" maxlength="200" autocomplete="off"><button data-t="send"></button></form>
+      <button class="alone" id="alone" type="button" aria-pressed="false"></button>
+    </div>
   </section>
 
   <section class="mine" id="mine" hidden aria-live="polite"><p class="tagline" data-t="mineLbl"></p><div id="mineCard"></div></section>
@@ -251,10 +259,10 @@ const STR = {
     mineLbl: 'いま話したことと、ウラシマの頭の中', mineWait: '考え中',
     aloneOff: 'ひとり遊びさせる', aloneOn: 'ひとり遊び中（押すと止める）',
     aloneHint: 'だれも話しかけていない間、今日の動きを速さを変えて組み合わせて遊びます。話しかけるとすぐやめます',
-    bodyTitle: 'ウラシマの自己像', bodyLead: 'ウラシマには体の向きや位置を測るセンサーがありません。これは、ウラシマが「いま自分はこう動いている」と思っている姿です。本物の体とずれることもあります',
+    bodyTitle: 'ウラシマの自己像', bodyLead: 'センサーのないウラシマが思い描く、いまの自分の姿（本物とずれることもあります）',
     bodyStill: 'じっとしている',
     rateQ: '頼んだことに対して、この動きにどれくらい納得できましたか？', rateLo: '1 まったく納得できない', rateHi: '5 とても納得できた',
-    rateThanks: 'ありがとう！ 記録しました（押し直せます）',
+    rateThanks: 'ありがとう！ 記録しました（押し直せます）', fbIdle: '話しかけると、ここで動きを評価できます', fbWait: '考え中…',
     micOn: '聞いてるよ（押すと止まる）', recOn: '録音中（押すと送る）', srHint: 'もう一度押すと止まります',
     recHint: 'もう一度押すと送ります（20 秒まで）', recFallback: 'このブラウザの音声認識が使えないので、録音して送ります',
     transcribing: '文字にしています', noWhisper: '録音を文字にする準備ができていません。文字で送ってね', nothing: 'うまく聞き取れませんでした',
@@ -289,10 +297,10 @@ const STR = {
     mineLbl: 'Just said, and inside Urashima’s head', mineWait: 'Thinking',
     aloneOff: 'Let it play alone', aloneOn: 'Playing alone (tap to stop)',
     aloneHint: 'While nobody talks, it mixes today’s movements at different speeds. It stops as soon as you talk',
-    bodyTitle: 'Urashima’s body image', bodyLead: 'Urashima has no sensors that feel its own body. This is how it believes it is moving right now; the real body may not match',
+    bodyTitle: 'Urashima’s body image', bodyLead: 'How sensorless Urashima pictures its own body right now (the real one may differ)',
     bodyStill: 'Holding still',
     rateQ: 'How convinced are you that this movement does what was asked?', rateLo: '1 Not at all', rateHi: '5 Completely',
-    rateThanks: 'Thank you! Saved (you can change it)',
+    rateThanks: 'Thank you! Saved (you can change it)', fbIdle: 'Talk to it, then rate its movement here', fbWait: 'Thinking…',
     micOn: 'Listening (tap to stop)', recOn: 'Recording (tap to send)', srHint: 'Tap again to stop',
     recHint: 'Tap again to send (up to 20 s)', recFallback: 'This browser can’t recognise speech, so it records and sends instead',
     transcribing: 'Writing it down', noWhisper: 'Recordings can’t be written down yet. Please type', nothing: 'Didn’t catch that',
@@ -515,9 +523,10 @@ function drawMine() {
   let e = mine ? lastItems.find(x => x.text === mine.text && x.t >= mine.t - 1) : null;
   if (e) ownT.add(e.t);
   if (e || !mine) { mine = null; e = e || lastItems.find(spoken) }
-  if (!e && !mine) { $('mine').hidden = true; return }
+  if (!e && !mine) { $('mine').hidden = true; drawFb(null); return }
   $('mine').hidden = false;
   if (!e) {
+    drawFb(null, true);
     $('mineCard').dataset.key = '';
     $('mineCard').innerHTML = `<article class="card"><div class="said"><span class="text">${STR.q(esc(mine.text))}</span></div>
       <div class="wait">${STR.mineWait}</div></article>`;
@@ -525,19 +534,28 @@ function drawMine() {
   }
   if ($('mineCard').dataset.key === e.t + e.text) return;
   $('mineCard').dataset.key = e.t + e.text;
-  $('mineCard').innerHTML = card(e, 'mine') + (e.did && e.did !== 'none' ? rateBox(e) : '');
+  $('mineCard').innerHTML = card(e, 'mine');
+  drawFb(e);
   if (e.motion && e.motion.curve) hover($('cmine'), e.motion.curve);
 }
 
 // A 1-5 answer to how convinced the guest is that the movement did what was asked (POST rate;
 // the mind keeps it in ratings.jsonl). One answer per remark on this phone; it can be changed.
+function drawFb(e, waiting) {
+  const fb = $('fb'), key = e ? String(e.t) : waiting ? 'wait' : 'idle';
+  if (fb.dataset.key === key) return;
+  fb.dataset.key = key;
+  if (!e || !e.did || e.did === 'none') { fb.innerHTML = `<p class="idle">${waiting ? STR.fbWait : STR.fbIdle}</p>`; return }
+  const about = (e.motion && e.motion.about) || e.did;
+  fb.innerHTML = `<p class="what">${STR.q(esc(e.text))} → <b>${esc(about)}</b></p>` + rateBox(e);
+}
 function rateBox(e) {
   const k = String(e.t), was = rated[k] || 0;
   return `<div class="rate" data-t="${e.t}"><p>${STR.rateQ}</p><div class="scale">` +
     [1, 2, 3, 4, 5].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === was}">${n}</button>`).join('') +
     `</div><div class="ends"><span>${STR.rateLo}</span><span>${STR.rateHi}</span></div><p class="thanks">${was ? STR.rateThanks : ''}</p></div>`;
 }
-$('mineCard').addEventListener('click', async ev => {
+$('fb').addEventListener('click', async ev => {
   const b = ev.target.closest('.rate button'); if (!b) return;
   const box = b.closest('.rate'), t = +box.dataset.t, n = +b.dataset.n;
   try {
@@ -548,6 +566,7 @@ $('mineCard').addEventListener('click', async ev => {
   box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.n === n)));
   box.querySelector('.thanks').textContent = STR.rateThanks;
 });
+drawFb(null);
 
 // The remote ear: what the mic by the robot is hearing, right under the talk button.
 // While someone holds the pedal the page polls fast so the meter and the words keep up.
@@ -884,7 +903,7 @@ const rig = (() => {
     return mul(tr(0, 0, Math.max(-hz(B)[0], -state.torsoLow)), B);
   }
   // camera as the dark showcase renders (MuJoCo azimuth/elevation), a little closer
-  const CAM = {az: 145, el: -36, dist: 400, look: 62};
+  const CAM = {az: 145, el: -34, dist: 355, look: 70};
   function view(aspect) {
     const a = CAM.az * Math.PI / 180, e = CAM.el * Math.PI / 180, L = [0, 0, CAM.look];
     const f = [Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)], eye = L.map((x, i) => x - CAM.dist * f[i]);
