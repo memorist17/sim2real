@@ -166,6 +166,7 @@ details.table th:first-child, details.table td:first-child { text-align: left }
 .self .view { background: radial-gradient(90% 80% at 50% 45%, #17191d 0%, #060607 70%); border: 1px solid #1b1d22;
   border-radius: 18px; overflow: hidden }
 .self svg { display: block; width: 100%; height: auto }
+.self canvas { display: block; width: 100%; aspect-ratio: 4 / 3 } .self canvas[hidden] { display: none }
 .self .now { margin: 8px 4px 0; font-weight: 700; color: var(--pearl); min-height: 1.5em }
 #bodyView .grid { display: inline; fill: none; stroke: #16181c; stroke-width: 1 }
 #bodyView .support { fill: rgba(255, 255, 255, .04); stroke: none }
@@ -196,7 +197,7 @@ details.table th:first-child, details.table td:first-child { text-align: left }
   <section class="self" data-t-aria="bodyTitle">
     <h2 data-t="bodyTitle"></h2>
     <p class="lead" data-t="bodyLead"></p>
-    <div class="view"><svg id="bodyView" viewBox="-300 -330 600 450" role="img" data-t-aria="bodyTitle"><defs><marker id="arrow"
+    <div class="view"><canvas id="bodyGL" hidden></canvas><svg id="bodyView" viewBox="-300 -330 600 450" role="img" data-t-aria="bodyTitle"><defs><marker id="arrow"
       viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0L10,5L0,10z" fill="#97B4B1"/></marker></defs>
       <g id="bodyScene"></g></svg></div>
     <p class="now" id="bodyNow" aria-live="polite"></p>
@@ -757,6 +758,126 @@ function domeSvg(sc, cam) {
   };
   return {back: half('back'), front: half('front')};
 }
+// ---- the printed robot itself (tools/urashima_rig.*, the white showcase build): WebGL, every part
+// in place, each leg's femur turned at the hip and its foot at the knee by the same angles.
+// Falls back to the drawn dome above when WebGL2 or the rig is missing.
+const rig = (() => {
+  const canvas = $('bodyGL'), gl = canvas.getContext('webgl2', {antialias: true});
+  const state = {ready: false};
+  if (!gl) return state;
+  const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, `#version 300 es
+    in vec3 p; uniform mat4 M, VP; uniform float qs; out vec3 w;
+    void main() { vec4 x = M * vec4(p * qs, 1.0); w = x.xyz; gl_Position = VP * x; }`));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `#version 300 es
+    precision highp float; in vec3 w; uniform vec3 col, eye; out vec4 o;
+    void main() {
+      vec3 n = normalize(cross(dFdx(w), dFdy(w))), v = normalize(eye - w);
+      if (dot(n, v) < 0.0) n = -n;
+      vec3 k = normalize(vec3(0.3, -0.25, 0.9)), f = normalize(vec3(-0.6, 0.5, 0.5)), r = normalize(vec3(-0.8, 0.0, 0.45));
+      float d = 0.30 + 0.22 * max(dot(n, v), 0.0) + 0.72 * max(dot(n, k), 0.0) + 0.25 * max(dot(n, f), 0.0)
+              + 0.30 * max(dot(n, r), 0.0);
+      float s = pow(max(dot(reflect(-k, n), v), 0.0), 24.0) * 0.12;
+      o = vec4(min(col * d + s, vec3(1.0)), 1.0);
+    }`));
+  gl.bindAttribLocation(prog, 0, 'p'); gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return state;
+  const U = n => gl.getUniformLocation(prog, n);
+  (async () => {
+    try {
+      const [head, bin] = await Promise.all([fetch('rig.json').then(r => r.json()), fetch('rig.bin').then(r => r.arrayBuffer())]);
+      state.meshes = head.meshes.map(m => {
+        const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+        const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+        gl.bufferData(gl.ARRAY_BUFFER, new Int16Array(bin, m.pos[0], m.pos[1] * 3), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.SHORT, false, 0, 0);
+        const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+        const u32 = m.index[2] === 'u32';
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new (u32 ? Uint32Array : Uint16Array)(bin, m.index[0], m.index[1]), gl.STATIC_DRAW);
+        gl.bindVertexArray(null);
+        let low = Infinity; const pv = new Int16Array(bin, m.pos[0], m.pos[1] * 3);
+        for (let i = 2; i < pv.length; i += 3) low = Math.min(low, pv[i] * head.quant_mm);
+        return {...m, vao, n: m.index[1], type: u32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, low};
+      });
+      state.head = head;
+      state.torsoLow = Math.min(...state.meshes.filter(m => m.group === 'torso' && m.kind !== 'shell').map(m => m.low));
+      state.ready = true;
+      canvas.hidden = false; $('bodyView').style.display = 'none';
+    } catch (e) { /* keep the drawn dome */ }
+  })();
+
+  // 4x4 matrices, column-major as WebGL wants them
+  const mul = (a, b) => { const o = new Array(16).fill(0);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
+    return o; };
+  const tr = (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+  const rot = (a, deg) => { const [x, y, z] = a, l = Math.hypot(x, y, z), u = x / l, v = y / l, w = z / l;
+    const t = deg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t), C = 1 - c;
+    return [c + u * u * C, v * u * C + w * s, w * u * C - v * s, 0, u * v * C - w * s, c + v * v * C, w * v * C + u * s, 0,
+            u * w * C + v * s, v * w * C - u * s, c + w * w * C, 0, 0, 0, 0, 1]; };
+  const about = (axis, deg, p) => mul(tr(p[0], p[1], p[2]), mul(rot(axis, deg), tr(-p[0], -p[1], -p[2])));
+  const app = (m, p) => [0, 1, 2].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]);
+  const dir = (m, v) => [0, 1, 2].map(r => m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2]);
+
+  function legs(fw) {  // firmware degrees (manifest order) -> femur and foot transforms per leg
+    const q = {}, z = state.head.zero_pose, out = {};
+    D.joints.forEach((j, i) => { q[j.name] = (fw[i] - D.neutral) * j.sign; });
+    D.legs.forEach((name, i) => {
+      const L = state.head.legs[name], hip = q[D.legHip[i]], knee = q[D.legFoot[i]];
+      const th = about([0, 0, 1], L.hip_sign * (hip - z.hip), L.hip_point);
+      const tk = about(dir(th, L.knee_axis), L.knee_sign * (knee - z.knee), app(th, L.knee_point));
+      out[name] = {femur: th, foot: mul(tk, th)};
+    });
+    return out;
+  }
+  function settle(T) {  // pitch and roll so the body rests on three soles (prefer level), soles on the floor
+    const tips = Object.entries(T).map(([n, t]) => app(t.foot, state.head.legs[n].tip));
+    const hz = B => tips.map(p => app(B, p)[2]).sort((a, b) => a - b);
+    const att = (a, b) => mul(rot([0, 1, 0], a), rot([1, 0, 0], b));
+    const cost = (a, b) => { const z = hz(att(a, b)); return z[1] + z[2] - 2 * z[0] + 1e-3 * (a * a + b * b); };
+    let best = [0, 0], c0 = cost(0, 0);
+    for (const [span, step] of [[12, 2], [2, 0.25]]) {
+      const [a0, b0] = best;
+      for (let a = a0 - span; a <= a0 + span + 1e-9; a += step) for (let b = b0 - span; b <= b0 + span + 1e-9; b += step) {
+        if (Math.abs(a) > 12 || Math.abs(b) > 12) continue;
+        const c = cost(a, b); if (c < c0) { c0 = c; best = [a, b]; }
+      }
+    }
+    const B = att(best[0], best[1]);
+    return mul(tr(0, 0, Math.max(-hz(B)[0], -state.torsoLow)), B);
+  }
+  // camera as the dark showcase renders (MuJoCo azimuth/elevation), a little closer
+  const CAM = {az: 145, el: -36, dist: 400, look: 62};
+  function view(aspect) {
+    const a = CAM.az * Math.PI / 180, e = CAM.el * Math.PI / 180, L = [0, 0, CAM.look];
+    const f = [Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)], eye = L.map((x, i) => x - CAM.dist * f[i]);
+    const cr = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const nz = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
+    const s = nz(cr(f, [0, 0, 1])), u = cr(s, f);
+    const V = [s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0,
+               -(s[0] * eye[0] + s[1] * eye[1] + s[2] * eye[2]), -(u[0] * eye[0] + u[1] * eye[1] + u[2] * eye[2]),
+               f[0] * eye[0] + f[1] * eye[1] + f[2] * eye[2], 1];
+    const t = 1 / Math.tan(22.5 * Math.PI / 180), n = 20, fa = 2000;
+    const P = [t / aspect, 0, 0, 0, 0, t, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0];
+    return {VP: mul(P, V), eye};
+  }
+  state.draw = fw => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.useProgram(prog);
+    const T = legs(fw), W = settle(T), {VP, eye} = view(w / h);
+    gl.uniformMatrix4fv(U('VP'), false, VP); gl.uniform3fv(U('eye'), eye); gl.uniform1f(U('qs'), state.head.quant_mm);
+    for (const m of state.meshes) {
+      gl.uniformMatrix4fv(U('M'), false, m.group === 'torso' ? W : mul(W, T[m.leg][m.group]));
+      gl.uniform3fv(U('col'), m.color);
+      gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0);
+    }
+    gl.bindVertexArray(null);
+  };
+  return state;
+})();
 async function pollBody() {
   try {
     const b = await (await fetch('image?seq=' + body.seq, {signal: AbortSignal.timeout(5000)})).json();
@@ -770,9 +891,11 @@ function drawBody(now) {
   if (typeof S !== 'undefined' && body.keys && !document.hidden && now - bodyDrawn > 33) {  // ~30 fps is plenty
     bodyDrawn = now;
     const t = (now - body.t0) / 1000, moving = t < body.keys[body.keys.length - 1][0];
+    if (rig.ready) rig.draw(bodyPose(t)); else {
     const sc = S.sceneFw(bodyPose(t)), scene = S.svgScene(sc, BODY_CAM, {colors: BODY_COL});
     const cut = scene.indexOf('/>') + 2, shell = typeof DOME === 'undefined' ? null : domeSvg(sc, BODY_CAM);
     $('bodyScene').innerHTML = shell ? scene.slice(0, cut) + shell.back + scene.slice(cut) + shell.front : scene;
+    }
     const label = moving && body.name ? body.name : STR.bodyStill;
     if ($('bodyNow').textContent !== label) $('bodyNow').textContent = label;
   }

@@ -1843,6 +1843,14 @@ def seen_seq(path):
         return None
 
 
+RIG = Path(__file__).with_name("urashima_rig")  # the printed robot as a light rig (bambu/scripts/urashima_rig.py)
+
+
+@functools.cache
+def rig_file(suffix):
+    return RIG.with_suffix(suffix).read_bytes()
+
+
 @functools.cache
 def body_js():
     """The motion-space renderer (sim/motion_space.js) and its data, plus the v3 lattice dome
@@ -1883,7 +1891,7 @@ con.textContent=l.reverse().map(([t,s])=>new Date(t*1000).toLocaleTimeString()+'
 def encoded(handler, body):
     """Body bytes and extra headers: gzip when the client takes it and it pays off (the thought
     log is mostly numbers, and phones fetch it through the Funnel relay)."""
-    data = body.encode()
+    data = body if isinstance(body, bytes) else body.encode()
     if len(data) > 2048 and "gzip" in handler.headers.get("Accept-Encoding", ""):
         return gzip.compress(data, 5), {"Content-Encoding": "gzip", "Vary": "Accept-Encoding"}
     return data, {}
@@ -1957,6 +1965,8 @@ def serve(port, mind, moments):
                 return self.reply(200, json.dumps(mind.spine.body(seen_seq(self.path)), ensure_ascii=False))
             if self.path == "/image.js":
                 return self.reply(200, body_js(), "text/javascript")
+            if self.path in ("/rig.json", "/rig.bin"):
+                return self.reply(200, rig_file(self.path[4:]), "application/json" if self.path.endswith("json") else "application/octet-stream")
             if self.path == "/thoughts":
                 return self.reply(200, TRACE_PAGE.read_text(), "text/html")
             if self.path == "/console":
@@ -2106,6 +2116,8 @@ def serve_guest(port, mind, moments, gate=None, host="127.0.0.1", daily=300, hea
                 return self.reply(200, json.dumps(mind.spine.body(seen_seq(self.path)), ensure_ascii=False))
             if path == "/image.js":
                 return self.reply(200, body_js(), "text/javascript")
+            if path in ("/rig.json", "/rig.bin"):
+                return self.reply(200, rig_file(path[4:]), "application/json" if path.endswith("json") else "application/octet-stream")
             self.reply(404, "{}")
 
         def do_POST(self):

@@ -1502,3 +1502,29 @@ def test_guest_page_serves_the_body_image(tmp_path):
             assert 'src="image.js"' in r.read().decode()
     finally:
         server.shutdown()
+
+
+def test_rig_matches_the_manifest_and_is_served(tmp_path):
+    head = json.loads(sm.rig_file(".json"))
+    blob = sm.rig_file(".bin")
+    assert head["bytes"] == len(blob)
+    for m in head["meshes"]:
+        start, n = m["pos"]
+        istart, count, kind = m["index"]
+        assert start + 6 * n <= istart and istart + count * (2 if kind == "u16" else 4) <= len(blob)
+        assert m["group"] == "torso" or m["leg"] in head["legs"]
+    # the rig's zero pose is the manifest's stand: hips and feet at their internal stand angles
+    stand = M.raw["poses"]["stand"]
+    for j in M.joints:
+        q = (stand[j.name] - M.neutral_deg) * j.sign
+        assert q == head["zero_pose"]["hip" if j.role == "hip" else "knee"], j.name
+    mind = sm.Mind(sm.RuleReflex(), sm.Library(), sm.Memory(tmp_path), sm.Spine(M))
+    server = sm.serve_guest(0, mind, queue.Queue())
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        with urllib.request.urlopen(base + "/rig.bin") as r:
+            assert r.read() == blob
+        with urllib.request.urlopen(base + "/rig.json") as r:
+            assert json.loads(r.read())["legs"].keys() == head["legs"].keys()
+    finally:
+        server.shutdown()
