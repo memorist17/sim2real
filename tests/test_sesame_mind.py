@@ -5,7 +5,9 @@ import io
 import json
 import math
 import sys
+import queue
 import time
+import urllib.request
 from pathlib import Path
 
 import pytest
@@ -1456,3 +1458,47 @@ def test_library_saves_whole_files_and_loads_what_older_versions_wrote(tmp_path)
     lib.add("hop", "ぴょんぴょん", OSC)
     assert list(json.loads(path.read_text())) == ["hop", "hop_2"] and not list(tmp_path.glob("*.tmp"))
     assert sm.Library(path).items["hop"] == {"about": "ぴょん", "spec": KEYS}
+
+
+def test_self_image_follows_designed_and_stock_motions():
+    stand = sm.pose_of(M, "stand")
+    keys = sm.imagined(M, {"spec": OSC}, stand, hz=10)
+    times = [t for t, _ in keys]
+    assert times == sorted(times) and keys[0] == (0.0, stand) and keys[-1][1] == stand  # ends standing, as the spine does
+    assert len(keys) == len(list(sm.frames(M, OSC, 10))) + 2
+    wave = sm.imagined(M, {"spec": {"kind": "firmware", "name": "wave"}}, stand)
+    assert [t for t, _ in wave] == sorted(t for t, _ in wave) and wave[-1][0] > 1.0
+    assert any(p != stand for _, p in wave)
+    unknown = sm.imagined(M, {"spec": {"kind": "firmware", "name": "only_on_the_robot"}}, stand)
+    assert unknown == [(0.0, stand)]  # the mind cannot picture what only the robot knows
+    assert sm.pose_at([(0.0, [0.0] * 8), (2.0, [10.0] * 8)], 0.5) == [2.5] * 8
+    assert sm.pose_at([(0.0, [0.0] * 8), (2.0, [10.0] * 8)], 9.0) == [10.0] * 8
+
+
+def test_spine_publishes_its_self_image_once_per_motion():
+    spine = sm.Spine(M)  # dry: no robot, the image still changes
+    first = spine.body()
+    assert first["seq"] == 0 and first["keys"][0][1] == sm.pose_of(M, "stand")
+    spine.start({"about": "ゆらゆら", "spec": OSC})
+    spine.thread.join()
+    b = spine.body()
+    assert b["seq"] == 1 and b["name"] == "ゆらゆら" and len(b["keys"]) > 2
+    assert "keys" not in spine.body(seen=1) and sm.seen_seq("/image?seq=1") == 1 and sm.seen_seq("/image") is None
+
+
+def test_guest_page_serves_the_body_image(tmp_path):
+    mind = sm.Mind(sm.RuleReflex(), sm.Library(), sm.Memory(tmp_path), sm.Spine(M))
+    server = sm.serve_guest(0, mind, queue.Queue())
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        with urllib.request.urlopen(base + "/image") as r:
+            assert json.loads(r.read())["seq"] == 0
+        with urllib.request.urlopen(base + "/image?seq=0") as r:
+            assert "keys" not in json.loads(r.read())
+        with urllib.request.urlopen(base + "/image.js") as r:
+            js = r.read().decode()
+            assert r.headers["Content-Type"].startswith("text/javascript") and "sceneFw" in js and "const S = makeSpace(D)" in js
+        with urllib.request.urlopen(base + "/") as r:
+            assert 'src="image.js"' in r.read().decode()
+    finally:
+        server.shutdown()

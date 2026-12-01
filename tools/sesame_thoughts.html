@@ -160,6 +160,17 @@ details.table table { border-collapse: collapse; margin-top: 4px; font-variant-n
 details.table td, details.table th { padding: 2px 12px 2px 0; text-align: right; font-weight: 500 }
 details.table th:first-child, details.table td:first-child { text-align: left }
 @media (prefers-reduced-motion: reduce) { .mic.on::after, .status[data-s="busy"] .dot, .ear .said::after { animation: none } }
+/* the body as Urashima believes it to be (no sensors: the motion it sends, not a measurement) */
+.self { margin: 26px 0 0 }
+.self .view { background: var(--night-2); border: 1px solid var(--night-3); border-radius: 18px; overflow: hidden }
+.self svg { display: block; width: 100%; height: auto }
+.self .now { margin: 8px 4px 0; font-weight: 700; color: var(--pearl); min-height: 1.5em }
+#bodyView .grid { display: inline; fill: none; stroke: var(--grid); stroke-width: 1 }
+#bodyView .support { fill: rgba(92, 205, 180, .16); stroke: var(--glass); stroke-width: 2 }
+#bodyView .paw { fill: var(--glass) } #bodyView .pawup { fill: var(--warn) }
+#bodyView .face { stroke: rgba(0, 0, 0, .35); stroke-width: .6; stroke-linejoin: round }
+#bodyView .comline { stroke: var(--white); stroke-dasharray: 3 3; opacity: .6 }
+#bodyView .com { fill: var(--pearl); stroke: var(--night); stroke-width: 1.5 } #bodyView .fwd { stroke: var(--mist); stroke-width: 3 }
 </style>
 <body>
 <div class="wrap">
@@ -179,6 +190,15 @@ details.table th:first-child, details.table td:first-child { text-align: left }
     <form class="type" id="say"><input id="text" maxlength="200" autocomplete="off" data-t-placeholder="placeholder"><button data-t="send"></button></form>
     <button class="alone" id="alone" type="button" aria-pressed="false"></button>
     <p class="alone-hint" data-t="aloneHint"></p>
+  </section>
+
+  <section class="self" data-t-aria="bodyTitle">
+    <h2 data-t="bodyTitle"></h2>
+    <p class="lead" data-t="bodyLead"></p>
+    <div class="view"><svg id="bodyView" viewBox="-300 -200 600 330" role="img" data-t-aria="bodyTitle"><defs><marker id="arrow"
+      viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0L10,5L0,10z" fill="#97B4B1"/></marker></defs>
+      <g id="bodyScene"></g></svg></div>
+    <p class="now" id="bodyNow" aria-live="polite"></p>
   </section>
 
   <section class="mine" id="mine" hidden aria-live="polite"><p class="tagline" data-t="mineLbl"></p><div id="mineCard"></div></section>
@@ -201,6 +221,7 @@ details.table th:first-child, details.table td:first-child { text-align: left }
     <main id="list"></main>
   </section>
 </div>
+<script src="image.js"></script>
 <script>
 // Mounted under a path (tailscale serve /sesame): relative URLs need the trailing slash.
 if (!location.pathname.endsWith('/') && !location.pathname.endsWith('/thoughts'))
@@ -219,6 +240,8 @@ const STR = {
     mineLbl: 'いま話したことと、ウラシマの頭の中', mineWait: '考え中',
     aloneOff: 'ひとり遊びさせる', aloneOn: 'ひとり遊び中（押すと止める）',
     aloneHint: 'だれも話しかけていない間、今日の動きを速さを変えて組み合わせて遊びます。話しかけるとすぐやめます',
+    bodyTitle: 'ウラシマの自己像', bodyLead: 'ウラシマには体の向きや位置を測るセンサーがありません。これは、ウラシマが「いま自分はこう動いている」と思っている姿です。本物の体とずれることもあります',
+    bodyStill: 'じっとしている',
     micOn: '聞いてるよ（押すと止まる）', recOn: '録音中（押すと送る）', srHint: 'もう一度押すと止まります',
     recHint: 'もう一度押すと送ります（20 秒まで）', recFallback: 'このブラウザの音声認識が使えないので、録音して送ります',
     transcribing: '文字にしています', noWhisper: '録音を文字にする準備ができていません。文字で送ってね', nothing: 'うまく聞き取れませんでした',
@@ -253,6 +276,8 @@ const STR = {
     mineLbl: 'Just said, and inside Urashima’s head', mineWait: 'Thinking',
     aloneOff: 'Let it play alone', aloneOn: 'Playing alone (tap to stop)',
     aloneHint: 'While nobody talks, it mixes today’s movements at different speeds. It stops as soon as you talk',
+    bodyTitle: 'Urashima’s body image', bodyLead: 'Urashima has no sensors that feel its own body. This is how it believes it is moving right now; the real body may not match',
+    bodyStill: 'Holding still',
     micOn: 'Listening (tap to stop)', recOn: 'Recording (tap to send)', srHint: 'Tap again to stop',
     recHint: 'Tap again to send (up to 20 s)', recFallback: 'This browser can’t recognise speech, so it records and sends instead',
     transcribing: 'Writing it down', noWhisper: 'Recordings can’t be written down yet. Please type', nothing: 'Didn’t catch that',
@@ -651,6 +676,41 @@ document.querySelector('.pads').addEventListener('click', async ev => {
   } catch (e) { status('mind', e.name === 'TimeoutError' ? STR.slow : null, 6000) }
 });
 loadPads().catch(() => {});
+
+// ---- the body image: the mind's own picture of the motion it is sending (/image), drawn with
+// the motion-space model it designs in (/image.js). Keys arrive once per motion; the page
+// interpolates them every frame.
+const body = {seq: -1, keys: null, t0: 0, name: ''};
+const BODY_CAM = {yaw: 32, elev: 22, scale: 2300};
+const BODY_COL = {torso: [241, 228, 190], face: [23, 97, 95], leg0: [92, 205, 180], leg3: [92, 205, 180],
+                  leg1: [238, 199, 126], leg2: [238, 199, 126]};
+function bodyPose(t) {
+  const k = body.keys;
+  if (t <= k[0][0]) return k[0][1];
+  for (let i = 1; i < k.length; i++) if (t <= k[i][0]) {
+    const [t0, a] = k[i - 1], [t1, b] = k[i], w = t1 > t0 ? (t - t0) / (t1 - t0) : 1;
+    return a.map((x, j) => x + w * (b[j] - x));
+  }
+  return k[k.length - 1][1];
+}
+async function pollBody() {
+  try {
+    const b = await (await fetch('image?seq=' + body.seq, {signal: AbortSignal.timeout(5000)})).json();
+    if (b.keys) {
+      Object.assign(body, {seq: b.seq, keys: b.keys, t0: performance.now() - b.age * 1000, name: b.name});
+    }
+  } catch (e) {}
+}
+function drawBody(now) {
+  if (typeof S !== 'undefined' && body.keys && !document.hidden) {
+    const t = (now - body.t0) / 1000, moving = t < body.keys[body.keys.length - 1][0];
+    $('bodyScene').innerHTML = S.svgScene(S.sceneFw(bodyPose(t)), BODY_CAM, {colors: BODY_COL});
+    const label = moving && body.name ? body.name : STR.bodyStill;
+    if ($('bodyNow').textContent !== label) $('bodyNow').textContent = label;
+  }
+  requestAnimationFrame(drawBody);
+}
+pollBody(); setInterval(pollBody, 1000); requestAnimationFrame(drawBody);
 </script>
 </body>
 </html>

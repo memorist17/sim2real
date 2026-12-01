@@ -187,7 +187,31 @@ function makeSpace(D) {
     z = full(z);
     const dq = decode(z);
     if (!dq) return null;
-    const R = rot(z.pitch, z.roll), h = z.height / 1000;
+    return build(dq.hips, dq.feet, rot(z.pitch, z.roll), z.height / 1000, dq.q);
+  }
+  // The pose the robot's mind believes it holds (it has no sensors): firmware degrees in
+  // manifest joint order. The body tilts (pitch, roll within ±10°) to rest on three paws,
+  // preferring level, with its lowest paw on the floor.
+  function sceneFw(fw) {
+    const q = {};
+    D.joints.forEach((j, i) => { q[j.name] = (fw[i] - D.neutral) * j.sign; });
+    const hips = D.legHip.map(n => q[n]), feet = D.legFoot.map(n => q[n]);
+    const heights = R => [0, 1, 2, 3].map(i => apply(R, paw(i, hips[i], feet[i], R))[2]).sort((a, b) => a - b);
+    const cost = (p, r) => { const z = heights(rot(p, r)); return z[1] + z[2] - 2 * z[0] + 1e-5 * (p * p + r * r); };
+    let best = [0, 0], c0 = cost(0, 0);
+    for (const [span, step] of [[10, 2], [2, 0.25]]) {
+      const [p0, r0] = best;
+      for (let p = p0 - span; p <= p0 + span + 1e-9; p += step)
+        for (let r = r0 - span; r <= r0 + span + 1e-9; r += step) {
+          if (Math.abs(p) > 10 || Math.abs(r) > 10) continue;
+          const c = cost(p, r);
+          if (c < c0) { c0 = c; best = [p, r]; }
+        }
+    }
+    const R = rot(best[0], best[1]);
+    return build(hips, feet, R, Math.max(-heights(R)[0], K.TORSO_HALF[2]), q);
+  }
+  function build(hips, feet, R, h, q) {
     const W = p => add(apply(R, p), [0, 0, h]);
     const ex = [1, 0, 0], ey = [0, 1, 0], ez = [0, 0, 1];
     const boxes = [
@@ -196,13 +220,13 @@ function makeSpace(D) {
     ];
     const paws = [];
     for (let i = 0; i < 4; i++) {
-      const L = legFrames(i, dq.hips[i], dq.feet[i]);
+      const L = legFrames(i, hips[i], feet[i]);
       boxes.push({ part: "upper", leg: i, pts: box(add(L.hip, mul(K.UPPER_LEN / 2, L.u)), [L.v, L.u, ez], K.UPPER_HALF).map(W) });
       boxes.push({ part: "lower", leg: i, pts: box(add(L.knee, mul(K.FOOT_LEN / 2, L.d)), [L.v, L.d, L.n],
                                                    [K.FOOT_HALF[0], K.FOOT_HALF[1], K.FOOT_HALF[2]]).map(W) });
-      paws.push(W(paw(i, dq.hips[i], dq.feet[i], R)));
+      paws.push(W(paw(i, hips[i], feet[i], R)));
     }
-    return { boxes, paws, com: W(com(dq.hips, dq.feet)), q: dq.q };
+    return { boxes, paws, com: W(com(hips, feet)), q };
   }
   // ---- map: why each pose in a 2-D slice stands or not
   const ORDER = ["unreachable", "limit", "hip_pair_sum_min_deg", "clearance_mm", "support_margin_mm", "foot_min_deg", "lift"];
@@ -274,6 +298,6 @@ function makeSpace(D) {
     return out.join("");
   }
   return { full, decode, firmware, measures, violations, feasible, project, tiltLimit, withinBudget,
-           gait, scene, hull, margin, RULES, classify, slice, svgScene };
+           gait, scene, sceneFw, hull, margin, RULES, classify, slice, svgScene };
 }
 if (typeof module !== "undefined") module.exports = { makeSpace };

@@ -1139,6 +1139,58 @@ def armed_command(robot, text, clock=time.monotonic):
     return ok, reply
 
 
+SLEW_DEG_S = 300.0  # the firmware's run rate: how fast the mind imagines a servo turning
+
+
+def pose_of(manifest, name):
+    """A named manifest pose as firmware degrees in joint order."""
+    pose = manifest.raw["poses"][name]
+    return [float(pose[j.name]) for j in manifest.joints]
+
+
+def move_s(a, b):
+    return max(abs(x - y) for x, y in zip(a, b)) / SLEW_DEG_S
+
+
+def imagined(manifest, entry, start, hz=FRAME_HZ, intensity=0.5, tempo=1.0):
+    """How the mind pictures a motion it plays: (seconds, firmware pose) keys from `start`.
+    It has no sensors, so this is its belief, not a measurement. Stock motions follow
+    manifest/motions.yaml at the firmware's run rate; designed ones replay their frames and
+    then stand, as the spine does."""
+    spec, keys = entry["spec"], [(0.0, list(start))]
+    if spec["kind"] == "firmware":
+        steps = load_motions()["motions"].get(spec["name"])
+        if steps is None:  # a motion only the robot knows: the mind cannot picture it
+            return keys
+        pose = list(start)
+        for ev in flatten(steps, manifest.raw["poses"]):
+            t = max(ev.time_ms / 1000, keys[-1][0])
+            new = [float(ev.targets_deg.get(j.name, x)) for j, x in zip(manifest.joints, pose)]
+            if t > keys[-1][0]:
+                keys.append((t, pose))
+            keys.append((t + move_s(pose, new), new))
+            pose = new
+        return keys
+    poses = list(frames(manifest, spec, hz, intensity, tempo))
+    if not poses:
+        return keys
+    lead = move_s(start, poses[0])
+    keys += [(lead + i / hz, p) for i, p in enumerate(poses)]
+    stand = pose_of(manifest, "stand")
+    return keys + [(keys[-1][0] + move_s(keys[-1][1], stand), stand)]
+
+
+def pose_at(keys, t):
+    """Linear interpolation between keys; holds the ends."""
+    if t <= keys[0][0]:
+        return list(keys[0][1])
+    for (t0, a), (t1, b) in zip(keys, keys[1:]):
+        if t <= t1:
+            w = (t - t0) / (t1 - t0) if t1 > t0 else 1.0
+            return [x + w * (y - x) for x, y in zip(a, b)]
+    return list(keys[-1][1])
+
+
 class Spine:
     """Plays one library entry at a time; a newer play() interrupts the current one."""
 
@@ -1147,9 +1199,25 @@ class Spine:
         self.cancel = threading.Event()
         self.thread = None
         self.health = "idle"  # how the last motion went: idle | ok | offline | resetting | error
+        # what the mind believes its body is doing (the guest page's /image), replaced whole
+        self.image = {"seq": 0, "name": "", "t0": time.time(),
+                      "keys": [(0.0, pose_of(manifest, "stand"))]}
+
+    def body(self, seen=None):
+        """The self-image as JSON-ready values, started `age` seconds ago. Keys only when
+        they differ from the `seen` sequence number, so polling stays cheap."""
+        im = self.image
+        out = {"seq": im["seq"], "name": im["name"], "age": round(time.time() - im["t0"], 3)}
+        if seen != im["seq"]:
+            out["keys"] = [[round(t, 3), [round(x, 1) for x in p]] for t, p in im["keys"]]
+        return out
 
     def start(self, entry, intensity=0.5, tempo=1.0):
         """Interrupt the current motion and play this one in the background."""
+        im, now = self.image, time.time()
+        here = pose_at(im["keys"], now - im["t0"])
+        self.image = {"seq": im["seq"] + 1, "name": entry.get("about") or entry["spec"].get("name", ""), "t0": now,
+                      "keys": imagined(self.manifest, entry, here, self.hz, intensity, tempo)}
         self.cancel.set()
         if self.thread:
             self.thread.join()
@@ -1767,6 +1835,23 @@ CONSOLE = Console()
 TRACE_PAGE = Path(__file__).with_name("sesame_thoughts.html")
 
 
+def seen_seq(path):
+    """The `seq` a page already holds, from /image?seq=N; None when absent or malformed."""
+    try:
+        return int(urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)["seq"][0])
+    except (KeyError, ValueError, IndexError):
+        return None
+
+
+@functools.cache
+def body_js():
+    """The motion-space renderer (sim/motion_space.js) and its data, for the guest page's
+    picture of the body as the mind believes it to be."""
+    from sim.motion_space import viewer_data
+    data = json.dumps(viewer_data(), ensure_ascii=False, separators=(",", ":"))
+    return f"const D = {data};\n{(ROOT / 'sim' / 'motion_space.js').read_text()}\nconst S = makeSpace(D);\n"
+
+
 
 PAGE = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width">
 <title>Sesame mind</title><style>body{font:16px system-ui;margin:12px;max-width:640px}
@@ -1866,6 +1951,10 @@ def serve(port, mind, moments):
                 return self.reply(200, latest(mind))
             if self.path == "/motions":
                 return self.reply(200, motions(mind))
+            if self.path.split("?")[0] == "/image":
+                return self.reply(200, json.dumps(mind.spine.body(seen_seq(self.path)), ensure_ascii=False))
+            if self.path == "/image.js":
+                return self.reply(200, body_js(), "text/javascript")
             if self.path == "/thoughts":
                 return self.reply(200, TRACE_PAGE.read_text(), "text/html")
             if self.path == "/console":
@@ -2011,6 +2100,10 @@ def serve_guest(port, mind, moments, gate=None, host="127.0.0.1", daily=300, hea
                 return self.reply(200, latest(mind))
             if path == "/motions":
                 return self.reply(200, motions(mind))
+            if path == "/image":
+                return self.reply(200, json.dumps(mind.spine.body(seen_seq(self.path)), ensure_ascii=False))
+            if path == "/image.js":
+                return self.reply(200, body_js(), "text/javascript")
             self.reply(404, "{}")
 
         def do_POST(self):

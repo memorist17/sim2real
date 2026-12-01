@@ -70,3 +70,21 @@ console.log(JSON.stringify(zs.map(z => {{
 def test_committed_viewer_is_fresh():
     assert VIEWER_PATH.read_text() == viewer_html(), (
         "web/public/motion-space/index.html is stale — rebuild with: uv run python -m sim.motion_space --html")
+
+
+@pytest.mark.skipif(NODE is None, reason="node not installed")
+def test_body_image_scene_stands_on_the_floor(tmp_path):
+    stand = [float(M.raw["poses"]["stand"][j.name]) for j in M.joints]
+    script = tmp_path / "fw.js"
+    script.write_text(f"""
+const {{ makeSpace }} = require({json.dumps(str(JS))});
+const S = makeSpace({json.dumps(viewer_data())});
+const sc = S.sceneFw({json.dumps(stand)});
+console.log(JSON.stringify({{paws: sc.paws, q: sc.q, svg: S.svgScene(sc, {{yaw: 30, elev: 20, scale: 2000}}, {{}}).length}}));
+""")
+    out = json.loads(subprocess.run([NODE, str(script)], capture_output=True, text=True, check=True).stdout)
+    assert min(p[2] for p in out["paws"]) == pytest.approx(0.0, abs=1e-9)  # lowest paw on the floor
+    assert sum(p[2] < 0.0015 for p in out["paws"]) == 4  # standing: all four paws down
+    for j, fw in zip(M.joints, stand):
+        assert out["q"][j.name] == pytest.approx((fw - M.neutral_deg) * j.sign)
+    assert out["svg"] > 1000
