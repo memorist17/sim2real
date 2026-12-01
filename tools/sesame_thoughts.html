@@ -46,7 +46,12 @@ button, input { font: inherit }
 .fmf { font-family: var(--display); font-size: clamp(14px, 4vw, 20px); letter-spacing: .14em; color: var(--glass); margin: 2px 0 10px }
 .fmf span { color: var(--mist); margin: 0 .35em }
 .tag { color: var(--mist); font-size: 17px; margin: 0 0 22px }
-.mic { display: block; width: min(86vw, 360px); min-height: 60px; margin: 12px auto 0; border-radius: 999px; border: 0; cursor: pointer;
+.talkrow { display: flex; gap: 8px; align-items: stretch; margin: 12px 0 0 }
+.side { flex: 0 0 auto; width: 84px; border-radius: 18px; border: 2px solid var(--glass-deep); background: var(--night-2);
+  color: var(--white); font: 700 15px/1.2 var(--body); cursor: pointer; padding: 6px 4px }
+.side:active { background: var(--night-3) } .side:disabled { opacity: .35; cursor: default }
+.side.busy { border-color: var(--pearl); color: var(--pearl) }
+.mic { display: block; flex: 1 1 auto; min-width: 0; min-height: 60px; margin: 0; border-radius: 999px; border: 0; cursor: pointer;
   background: radial-gradient(120% 160% at 30% 20%, #F7F0D8 0%, #A8E3CF 35%, var(--glass) 70%, #227F7B 100%);
   color: var(--ink); font-family: var(--display); font-size: clamp(24px, 7vw, 32px);
   line-height: 1.15; box-shadow: 0 8px 0 var(--glass-deep), 0 0 50px rgba(92, 205, 180, .22); transition: transform .08s, box-shadow .08s;
@@ -55,7 +60,7 @@ button, input { font: inherit }
 .mic.on::after { content: ""; position: absolute; inset: -10px; border-radius: 999px; border: 4px solid var(--pearl);
   animation: ring 1.2s ease-out infinite }
 @keyframes ring { from { transform: scale(.92); opacity: 1 } to { transform: scale(1.18); opacity: 0 } }
-.mic + .ear, .mic + .heard { margin-top: 12px }
+.talkrow + .ear, .talkrow + .heard { margin-top: 12px }
 .heard:empty { display: none }
 .heard { font-family: var(--display); font-size: clamp(26px, 7vw, 38px); line-height: 1.25; min-height: 1.3em; margin: 18px 0 0;
   word-break: break-word; color: var(--pearl) }
@@ -207,7 +212,11 @@ details.table th:first-child, details.table td:first-child { text-align: left }
         <p class="now" id="bodyNow" aria-live="polite"></p></div>
       <p class="lead" data-t="bodyLead"></p>
     </div>
-    <button class="mic" id="mic" type="button"></button>
+    <div class="talkrow">
+      <button class="side" id="again" type="button" data-t="again" disabled></button>
+      <button class="mic" id="mic" type="button"></button>
+      <button class="side" id="rethink" type="button" data-t="rethink" disabled></button>
+    </div>
     <div class="ear" id="ear" data-s="" hidden aria-live="polite">
       <span class="label" id="earLabel"></span><span class="said" id="earSaid"></span>
       <div class="meter" id="earMeter" hidden><i id="earLevel"></i></div></div>
@@ -262,7 +271,7 @@ const STR = {
     bodyTitle: 'ウラシマの自己像', bodyLead: 'センサーのないウラシマが思い描く、いまの自分の姿（本物とずれることもあります）',
     bodyStill: 'じっとしている',
     rateQ: '頼んだことに対して、この動きにどれくらい納得できましたか？', rateLo: '1 まったく納得できない', rateHi: '5 とても納得できた',
-    rateThanks: 'ありがとう！ 記録しました（押し直せます）', fbIdle: '話しかけると、ここで動きを評価できます', fbWait: '考え中…',
+    rateThanks: 'ありがとう！ 記録しました（押し直せます）', fbIdle: '話しかけると、ここで動きを評価できます', fbWait: '考え中…', again: 'もう一回', rethink: '考え直す',
     micOn: '聞いてるよ（押すと止まる）', recOn: '録音中（押すと送る）', srHint: 'もう一度押すと止まります',
     recHint: 'もう一度押すと送ります（20 秒まで）', recFallback: 'このブラウザの音声認識が使えないので、録音して送ります',
     transcribing: '文字にしています', noWhisper: '録音を文字にする準備ができていません。文字で送ってね', nothing: 'うまく聞き取れませんでした',
@@ -285,7 +294,7 @@ const STR = {
     candidates: n => `候補 ${n}`, strength: n => `大きさ ${n}`, speed: n => `速さ ×${n}`, addressed: n => `話しかけ ${n}%`,
     why: '理由', meant: '聞き直し', none: '何もしない', made: '新しく作った', stock: '内蔵の動き', reuse: '覚えた動きを再生',
     nochart: 'ロボットに入っている動き（グラフなし）', table: '数値で見る', keyend: 'キーの終わり', ease: '移り方',
-    chart: '動きの時間変化', src: {chat: 'チャット', voice: '声', radio: 'ラジオ', sound: '物音', button: 'ボタン', pad: 'パッド'},
+    chart: '動きの時間変化', src: {chat: 'チャット', voice: '声', radio: 'ラジオ', sound: '物音', button: 'ボタン', pad: 'パッド', rethink: '考え直し'},
     padsTitle: 'パッド', speedLbl: '速さ', sizeLbl: '大きさ', stockLbl: 'ロボットに最初から入っている動き',
     padNote: '叩くとすぐ動きます。色つきはウラシマが自分で作った動きで、新しいものほど花の色、古いものほど深い海の色です。速さと大きさは色つきの動きにかかります。',
     noLearned: 'まだありません。話しかけると増えていきます。', playing: n => `${n}！`,
@@ -300,7 +309,7 @@ const STR = {
     bodyTitle: 'Urashima’s body image', bodyLead: 'How sensorless Urashima pictures its own body right now (the real one may differ)',
     bodyStill: 'Holding still',
     rateQ: 'How convinced are you that this movement does what was asked?', rateLo: '1 Not at all', rateHi: '5 Completely',
-    rateThanks: 'Thank you! Saved (you can change it)', fbIdle: 'Talk to it, then rate its movement here', fbWait: 'Thinking…',
+    rateThanks: 'Thank you! Saved (you can change it)', fbIdle: 'Talk to it, then rate its movement here', fbWait: 'Thinking…', again: 'Again', rethink: 'Rethink',
     micOn: 'Listening (tap to stop)', recOn: 'Recording (tap to send)', srHint: 'Tap again to stop',
     recHint: 'Tap again to send (up to 20 s)', recFallback: 'This browser can’t recognise speech, so it records and sends instead',
     transcribing: 'Writing it down', noWhisper: 'Recordings can’t be written down yet. Please type', nothing: 'Didn’t catch that',
@@ -323,7 +332,7 @@ const STR = {
     candidates: n => `${n} choices`, strength: n => `size ${n}`, speed: n => `speed ×${n}`, addressed: n => `addressed ${n}%`,
     why: 'Why', meant: 'Probably meant', none: 'Does nothing', made: 'Made a new movement', stock: 'Built-in movement', reuse: 'Replays a learned movement',
     nochart: 'Built into the robot (no chart)', table: 'Show numbers', keyend: 'Key ends', ease: 'Ease',
-    chart: 'Movement over time', src: {chat: 'chat', voice: 'voice', radio: 'radio', sound: 'sound', button: 'button', pad: 'pad'},
+    chart: 'Movement over time', src: {chat: 'chat', voice: 'voice', radio: 'radio', sound: 'sound', button: 'button', pad: 'pad', rethink: 'rethink'},
     padsTitle: 'Pads', speedLbl: 'Speed', sizeLbl: 'Size', stockLbl: 'Built into the robot',
     padNote: 'Tap to play right away. Coloured pads are movements Urashima made itself: the newest in bloom colours, the oldest in deep-sea blue. Speed and size apply to those.',
     noLearned: 'None yet. Talk to Urashima and it will make some.', playing: n => `${n}!`,
@@ -541,7 +550,11 @@ function drawMine() {
 
 // A 1-5 answer to how convinced the guest is that the movement did what was asked (POST rate;
 // the mind keeps it in ratings.jsonl). One answer per remark on this phone; it can be changed.
+let fbEntry = null;  // the remark the rating, もう一回 and 考え直す refer to
 function drawFb(e, waiting) {
+  fbEntry = waiting ? null : e;
+  $('again').disabled = !(fbEntry && fbEntry.did && fbEntry.did !== 'none');
+  $('rethink').disabled = !(fbEntry && fbEntry.text);
   const fb = $('fb'), key = e ? String(e.t) : waiting ? 'wait' : 'idle';
   if (fb.dataset.key === key) return;
   fb.dataset.key = key;
@@ -566,6 +579,19 @@ $('fb').addEventListener('click', async ev => {
   box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.n === n)));
   box.querySelector('.thanks').textContent = STR.rateThanks;
 });
+// もう一回: play the same motion again as it was played (no model call). 考え直す: the mind designs a
+// different motion for the same words, told which one did not convince.
+async function sideButton(btn, path, body, after) {
+  btn.classList.add('busy');
+  try {
+    const r = await fetch(path, {method: 'POST', body: JSON.stringify(body)});
+    if (r.ok && after) after(await r.json());
+  } catch (e) {}
+  setTimeout(() => btn.classList.remove('busy'), 1200);
+}
+$('again').onclick = () => fbEntry && sideButton($('again'), 'play',
+  {name: fbEntry.did, intensity: fbEntry.intensity ?? 0.6, tempo: fbEntry.tempo ?? 1});
+$('rethink').onclick = () => { const e = fbEntry; if (e) sideButton($('rethink'), 'rethink', {t: e.t}, r => said(e.text, r.t)) };
 drawFb(null);
 
 // The remote ear: what the mic by the robot is hearing, right under the talk button.

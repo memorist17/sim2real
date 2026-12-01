@@ -1549,3 +1549,35 @@ def test_guests_rate_how_convincing_a_motion_was(tmp_path):
     finally:
         server.shutdown()
     assert len((tmp_path / "ratings.jsonl").read_text().splitlines()) == 2
+
+
+def test_rethink_designs_a_different_motion_for_the_same_words(tmp_path):
+    seen = []
+
+    class Recorder(FakeDesigner):
+        def design(self, moment, library, notes=""):
+            seen.append(moment.text)
+            return super().design(moment, library, notes)
+
+    spine = FakeSpine()
+    mind = sm.Mind(sm.RuleReflex(), sm.Library(), sm.Memory(tmp_path), spine, Recorder())
+    mind.memory.add({"t": 1000.5, "source": "chat", "text": "踊って", "did": "dance", "by": "llm:claude"})
+    moments = queue.Queue()
+    server = sm.serve_guest(0, mind, moments)
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        req = urllib.request.Request(base + "/rethink", json.dumps({"t": 1000.5}).encode(), method="POST")
+        assert urllib.request.urlopen(req).status == 202
+        bad = urllib.request.Request(base + "/rethink", json.dumps({"t": 1.0}).encode(), method="POST")
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(bad)
+        assert e.value.code == 400  # nothing was said then
+    finally:
+        server.shutdown()
+    moment = moments.get_nowait()
+    assert moment == sm.Moment("rethink", "踊って") and mind.instead == {"踊って": "dance"}
+    entry = mind.handle(moment)
+    about = mind.library.items["dance"]["about"]
+    assert seen == [f"踊って（さっきの「{about}」では納得してもらえなかったので、違う動きで）"]
+    assert entry["by"] == "rethink" and entry["text"] == "踊って" and entry["did"] not in ("dance", "none")
+    assert spine.played and mind.instead == {}

@@ -1441,6 +1441,7 @@ class Mind:
         self.settings, self.link, self.error = None, None, ""
         self.body = VoiceBody(spine.manifest, spine)
         self.ear = None  # what a remote ear (tools/sesame_ear.py) is doing, for the guest page
+        self.instead = {}  # remark text -> the motion a guest asked it to rethink (the page's 考え直す)
         self.active_at = time.monotonic()  # the last remark or pad: solo play waits for quiet
         self.alone_playing = False
 
@@ -1581,6 +1582,8 @@ class Mind:
     def handle(self, moment):
         if self.body.mode != "off":
             return self.handle_body(moment)
+        if moment.source == "rethink":
+            return self.rethink(moment)
         t0 = self.active_at = time.monotonic()
         if moment.text:
             self.cue("thinking")
@@ -1634,6 +1637,29 @@ class Mind:
             self.cue("idle")  # firmware motions set their own face
         if action != NONE:
             self.spine.start(self.library.items[action], decision.intensity, decision.tempo)
+        return entry
+
+    def rethink(self, moment):
+        """A guest was not convinced by the answer to a remark (the page's 考え直す / Rethink): skip
+        the reflex and design a different motion for the same words, told what did not work."""
+        t0 = self.active_at = time.monotonic()
+        self.cue("thinking")
+        avoid = self.instead.pop(moment.text, "")
+        about = self.library.items.get(avoid, {}).get("about", avoid)
+        english = sum(c.isascii() for c in moment.text) > 0.7 * len(moment.text)
+        hint = (f"{moment.text} (I answered with \"{about}\" and it did not convince them: a different movement)"
+                if english else f"{moment.text}（さっきの「{about}」では納得してもらえなかったので、違う動きで）") if about else moment.text
+        action, note = self.invent(replace(moment, text=hint), None, self.context(()))
+        why = (f"\"{about}\" did not convince, so I thought again" if english
+               else f"「{about}」では納得されなかったので考え直した") if about else ""
+        entry = {"t": self.clock(), **asdict(moment), "action": NEW, "intensity": 0.6, "tempo": 1.0, "addressed": 1.0,
+                 "by": "rethink", "why": why, "did": action, "reflex_ms": round((time.monotonic() - t0) * 1000),
+                 "note": note, **({"design": self.designed} if self.designed else {})}
+        self.memory.add(entry)
+        print(f"🔁 rethink「{moment.text}」{avoid} → {action} {note}", flush=True)
+        self.cue("idle")
+        if action != NONE:
+            self.spine.start(self.library.items[action], 0.6, 1.0)
         return entry
 
     def handle_body(self, moment):
@@ -1833,6 +1859,16 @@ class Console:
 
 CONSOLE = Console()
 TRACE_PAGE = Path(__file__).with_name("sesame_thoughts.html")
+
+
+def remark_at(mind, body):
+    """The remembered remark a page names by its time ({"t": ...}); None if there is none."""
+    try:
+        t = float(json.loads(body)["t"])
+    except (ValueError, KeyError, TypeError):
+        return None
+    e = next((x for x in reversed(mind.memory.lines) if abs(x.get("t", 0) - t) < 1e-3), None)
+    return e if e and e.get("text") else None
 
 
 def rate(mind, body, clock=time.time):
@@ -2166,6 +2202,18 @@ def serve_guest(port, mind, moments, gate=None, host="127.0.0.1", daily=300, hea
                 mind.settings.update({"alone": want == "on"})
                 print(f"🐢 alone {want}", flush=True)
                 return self.reply(200, json.dumps({"alone": mind.alone}))
+            if self.path.split("?")[0] == "/rethink":  # a model call: the same gate as /say
+                body = self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 2000)).decode(errors="replace")
+                e = remark_at(mind, body)
+                if e is None:
+                    return self.reply(400, "{}")
+                if (left := gate.wait_s()) == math.inf:
+                    return self.reply(429, json.dumps({"done_for_today": True}))
+                if left > 0:
+                    return self.reply(429, json.dumps({"wait_s": round(left, 1)}))
+                mind.instead[e["text"]] = e.get("did", "")
+                offer(moments, Moment("rethink", e["text"]))
+                return self.reply(202, json.dumps({"t": round(time.time(), 2)}))
             if self.path.split("?")[0] != "/say":
                 return self.reply(404, "{}")
             n = int(self.headers.get("Content-Length", 0))
