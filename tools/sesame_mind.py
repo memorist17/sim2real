@@ -1835,6 +1835,27 @@ CONSOLE = Console()
 TRACE_PAGE = Path(__file__).with_name("sesame_thoughts.html")
 
 
+def rate(mind, body, clock=time.time):
+    """A guest's 1-5 answer to "how well did the movement do what was asked?" for one remark,
+    appended to ratings.jsonl beside the memory. The remark is looked up by its time, so the page
+    cannot rate what never happened. (code, json) for the reply."""
+    try:
+        d = json.loads(body)
+        score, t = int(d["score"]), float(d["t"])
+    except (ValueError, KeyError, TypeError):
+        return 400, "{}"
+    e = next((x for x in reversed(mind.memory.lines) if abs(x.get("t", 0) - t) < 1e-3), None)
+    if not 1 <= score <= 5 or e is None:
+        return 400, "{}"
+    row = {"t": clock(), "score": score, "of": e["t"], "text": e.get("text", ""), "did": e.get("did", ""),
+           "by": e.get("by", ""), "own": bool(d.get("own"))}
+    if mind.memory.folder:
+        with (mind.memory.folder / "ratings.jsonl").open("a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    print(f"⭐ {score}/5 「{row['text'][:30]}」→ {row['did']}", flush=True)
+    return 202, "{}"
+
+
 def seen_seq(path):
     """The `seq` a page already holds, from /image?seq=N; None when absent or malformed."""
     try:
@@ -2129,6 +2150,11 @@ def serve_guest(port, mind, moments, gate=None, host="127.0.0.1", daily=300, hea
                     mind.stand()
                     return self.reply(202, "{}")
                 return self.reply(*play_request(mind, body))
+            if self.path.split("?")[0] == "/rate":
+                body = self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 2000)).decode(errors="replace")
+                if pad_gate.wait_s() > 0:
+                    return self.reply(429, json.dumps({"wait_s": 1}))
+                return self.reply(*rate(mind, body))
             if self.path.split("?")[0] == "/hear":
                 return self.hear_audio()
             if self.path.split("?")[0] == "/alone":  # solo play on/off, from the page's button

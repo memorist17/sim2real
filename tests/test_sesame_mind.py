@@ -1528,3 +1528,24 @@ def test_rig_matches_the_manifest_and_is_served(tmp_path):
             assert json.loads(r.read())["legs"].keys() == head["legs"].keys()
     finally:
         server.shutdown()
+
+
+def test_guests_rate_how_convincing_a_motion_was(tmp_path):
+    mind = sm.Mind(sm.RuleReflex(), sm.Library(), sm.Memory(tmp_path), sm.Spine(M))
+    mind.memory.add({"t": 1000.5, "source": "chat", "text": "踊って", "did": "dance", "by": "llm:claude"})
+    assert sm.rate(mind, json.dumps({"t": 1000.5, "score": 4, "own": True}), clock=lambda: 2000.0) == (202, "{}")
+    for bad in ({"t": 1000.5, "score": 6}, {"t": 999.0, "score": 3}, {"score": 3}, "not json"):
+        assert sm.rate(mind, bad if isinstance(bad, str) else json.dumps(bad))[0] == 400
+    rows = [json.loads(x) for x in (tmp_path / "ratings.jsonl").read_text().splitlines()]
+    assert rows == [{"t": 2000.0, "score": 4, "of": 1000.5, "text": "踊って", "did": "dance", "by": "llm:claude", "own": True}]
+    server = sm.serve_guest(0, mind, queue.Queue())
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        req = urllib.request.Request(base + "/rate", json.dumps({"t": 1000.5, "score": 2}).encode(), method="POST")
+        assert urllib.request.urlopen(req).status == 202
+        with urllib.request.urlopen(base + "/") as r:
+            page = r.read().decode()
+        assert page.index('id="bodyGL"') < page.index('id="mic"')  # the body image sits above the talk button
+    finally:
+        server.shutdown()
+    assert len((tmp_path / "ratings.jsonl").read_text().splitlines()) == 2
