@@ -8,27 +8,23 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Dela+Gothic+One&display=swap" rel="stylesheet">
 <style>
-/* URASHIMA (the Sesame robot) at the café: from the deep sea up into the light. The page is the
-   abyss (deep blue-green, lit from the surface above); what you press is sea glass; what is live is
-   pearl, the light Urashima carried home. Learned pads run a six-stage line of life, oldest motion in
-   deep-sea cyan, then sea green, seaweed, lichen, sunlight amber, newest in coral bloom. */
+/* URASHIMA (the Sesame robot) at the café, styled after Autodesk's published brand rules
+   (brand.autodesk.com): black and white with Hello Yellow (#FFFF00) kept to small accents and
+   never as text on white, bold sans-serif, square corners, black primary buttons. No Autodesk
+   logo or licensed font is used. Learned pads run light to dark yellow: the newest is Hello Yellow. */
 :root {
-  --night: #04161D; --night-2: #0B2630; --night-3: #1D4250; --ink: #04161D;
-  --white: #ECF3EC; --mist: #97B4B1;
-  --pearl: #F1E4BE; --glass: #5CCDB4; --glass-deep: #17615F;
-  --s0: #6CBFC8; --s1: #7ECDB0; --s2: #A6D493; --s3: #D3D581; --s4: #EEC77E; --s5: #F4A98E;
-  --ok: #5CCDB4; --warn: #EEC77E; --bad: #FF7B6E; --idle: #4A6670;
-  /* chart neutrals on the dark cards */
-  --grid: #16343F; --axis: #335A66; --muted: #86A3A6; --line: #5CCDB4;
-  /* Impact for Latin (Anton, its free look-alike, where Impact is missing: Android, some iPhones);
-     Japanese has no glyphs in either and falls through to Dela Gothic One */
-  --display: Impact, Anton, "Haettenschweiler", "Dela Gothic One", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
-  --body: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --night: #FFFFFF; --night-2: #F5F5F5; --night-3: #D9D9D9; --ink: #000000;
+  --white: #000000; --mist: #666666;
+  --pearl: #000000; --glass: #000000; --glass-deep: #000000; --yellow: #FFFF00;
+  --s0: #EDEDED; --s1: #E4EBF2; --s2: #E3EEDF; --s3: #F3F2C7; --s4: #FFF68A; --s5: #FFFF00;
+  --ok: #1F9D55; --warn: #E8A200; --bad: #D93025; --idle: #9E9E9E;
+  --grid: #EEEEEE; --axis: #BDBDBD; --muted: #808080; --line: #000000;
+  --display: "Helvetica Neue", Helvetica, Arial, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", system-ui, sans-serif;
+  --body: "Helvetica Neue", Helvetica, Arial, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", system-ui, sans-serif;
 }
 * { box-sizing: border-box }
 html { background: var(--night); color: var(--white); -webkit-text-size-adjust: 100% }
-body { margin: 0; font: 17px/1.55 var(--body); min-height: 100vh;
-  background: radial-gradient(130% 60% at 50% 0%, #0F3A44 0%, var(--night) 64%) fixed }
+body { margin: 0; font: 17px/1.55 var(--body); min-height: 100vh; background: var(--night) }
 .wrap { max-width: 720px; margin: 0 auto; padding: 12px 14px 80px }
 button, input { font: inherit }
 :focus-visible { outline: 3px solid var(--glass); outline-offset: 3px }
@@ -197,6 +193,57 @@ details.table th:first-child, details.table td:first-child { text-align: left }
 #bodyView .paw, #bodyView .pawup { display: none }
 #bodyView .face { stroke: rgba(0, 0, 0, .25); stroke-width: .5; stroke-linejoin: round }
 #bodyView .comline, #bodyView .com, #bodyView .combad, #bodyView .fwd { display: none }
+
+/* ---- Autodesk-style overrides: weights, corners and buttons */
+:focus-visible { outline: 3px solid #000; outline-offset: 2px }
+.hero { text-align: left; padding: 4px 0 0 }
+.word { font-weight: 800; font-size: clamp(34px, 10vw, 56px); letter-spacing: -.02em; line-height: 1; margin: 6px 0 0 }
+.fmf { font-weight: 700; font-size: 12px; letter-spacing: .2em; color: var(--ink); margin: 6px 0 12px }
+.fmf span { color: var(--mist) }
+.fmf::before { content: ""; display: inline-block; width: 10px; height: 10px; background: var(--yellow); outline: 1px solid #000;
+  margin-right: 8px; vertical-align: -1px }
+.lang { color: #000; border: 1px solid #000; border-radius: 2px; padding: 5px 12px; font-size: 14px; font-weight: 700; background: #fff }
+.self .view { background: radial-gradient(26% 6% at 50% 80%, rgba(0, 0, 0, .18), rgba(0, 0, 0, 0)), #F2F2F2;
+  border-radius: 2px }
+.self .now { border-radius: 2px; background: #000; color: #fff; font-size: 14px; padding: 4px 10px }
+.self .lead { color: var(--mist); margin: 6px 0 0 }
+.talkrow { gap: 8px }
+.mic { border-radius: 2px; background: #000; color: #fff; box-shadow: none; font-family: var(--body); font-weight: 700;
+  font-size: clamp(19px, 5.4vw, 24px); min-height: 56px; transition: background .1s }
+.mic:active { transform: none; box-shadow: none; background: #333 }
+.mic.on { background: var(--yellow); color: #000; outline: 2px solid #000; outline-offset: -2px }
+.mic.on::after { border-radius: 2px; border: 2px solid #000; inset: -6px }
+.side { border-radius: 2px; border: 1px solid #000; background: #fff; color: #000; font-size: 14px; width: 78px }
+.side:active { background: #EDEDED } .side.busy { background: var(--yellow); color: #000; border-color: #000 }
+.heard { font-family: var(--body); font-weight: 800; font-size: clamp(20px, 5.6vw, 28px); letter-spacing: -.01em; text-align: left }
+.ear { border-radius: 2px; border: 1px solid var(--night-3) }
+.ear .said { font-family: var(--body); font-weight: 800 }
+.ear .meter, .ear .meter i { border-radius: 0 } .ear .meter i { background: #000 }
+.ear[data-s="listening"] { border-color: #000; box-shadow: inset 4px 0 0 var(--yellow) }
+.fb .what { color: var(--mist) } .fb .what b { color: #000 }
+.rate { border-radius: 2px; background: #fff; border: 1px solid var(--night-3); padding: 14px }
+.rate p { font-size: 15px }
+.rate button { border-radius: 2px; border: 1px solid #000; color: #000; font: 700 20px var(--body) }
+.rate button[aria-pressed="true"] { background: var(--yellow); color: #000; border-color: #000 }
+.rate .thanks { color: #000 }
+h2 { font-weight: 800; font-size: 24px; letter-spacing: -.01em; padding-top: 18px; border-top: 1px solid var(--night-3) }
+.mine .tagline { color: var(--mist); text-transform: none }
+.mine .card { border: 0; border-left: 4px solid #000 }
+.card { border: 0; border-radius: 2px; background: var(--night-2) }
+.card .text { font-family: var(--body); font-weight: 800; font-size: 20px; letter-spacing: -.01em }
+.card .meant { color: #000 }
+.step.reuse::before { border-color: var(--axis) } .step .what { color: #000 }
+.chip { border-radius: 2px; background: #E5E5E5; color: #000 }
+.why, details.table { color: #333 }
+.err { color: var(--bad) }
+.tip { border-radius: 2px; border-color: #000; background: #fff; color: #000 }
+.knob input { accent-color: #000 } .knob output { color: #000 }
+.pad { border-radius: 2px; box-shadow: none; border: 1px solid rgba(0, 0, 0, .1); color: #000 }
+.pad:active { transform: none; box-shadow: none; filter: brightness(.92) }
+.pad.hit { filter: none; outline: 2px solid #000 }
+.pad.stock { border: 1px solid #000; color: #000; background: #fff }
+.pad.stock:hover { background: #F5F5F5; border-color: #000 } .pad.stock.hit { background: var(--yellow); border-color: #000 }
+#bodyView .grid { stroke: #E2E2E2 }
 </style>
 <body>
 <div class="wrap">
@@ -296,7 +343,7 @@ const STR = {
     nochart: 'ロボットに入っている動き（グラフなし）', table: '数値で見る', keyend: 'キーの終わり', ease: '移り方',
     chart: '動きの時間変化', src: {chat: 'チャット', voice: '声', radio: 'ラジオ', sound: '物音', button: 'ボタン', pad: 'パッド', rethink: '考え直し'},
     padsTitle: 'パッド', speedLbl: '速さ', sizeLbl: '大きさ', stockLbl: 'ロボットに最初から入っている動き',
-    padNote: '叩くとすぐ動きます。色つきはウラシマが自分で作った動きで、新しいものほど花の色、古いものほど深い海の色です。速さと大きさは色つきの動きにかかります。',
+    padNote: '叩くとすぐ動きます。色つきはウラシマが自分で作った動きで、新しいものほど濃い黄色、古いものほど淡いグレーです。速さと大きさは色つきの動きにかかります。',
     noLearned: 'まだありません。話しかけると増えていきます。', playing: n => `${n}！`,
     EASE: {linear: '等速', in: '溜め', out: '余韻', inout: 'なめらか'},
     AXIS: {surge: '前後振り', spread: '開き', yaw: 'ひねり', stride: '歩幅', height: '高さ', pitch: '前上がり', roll: '横傾き', lift: '足上げ'},
@@ -334,7 +381,7 @@ const STR = {
     nochart: 'Built into the robot (no chart)', table: 'Show numbers', keyend: 'Key ends', ease: 'Ease',
     chart: 'Movement over time', src: {chat: 'chat', voice: 'voice', radio: 'radio', sound: 'sound', button: 'button', pad: 'pad', rethink: 'rethink'},
     padsTitle: 'Pads', speedLbl: 'Speed', sizeLbl: 'Size', stockLbl: 'Built into the robot',
-    padNote: 'Tap to play right away. Coloured pads are movements Urashima made itself: the newest in bloom colours, the oldest in deep-sea blue. Speed and size apply to those.',
+    padNote: 'Tap to play right away. Coloured pads are movements Urashima made itself: the newest in bright yellow, the oldest in pale grey. Speed and size apply to those.',
     noLearned: 'None yet. Talk to Urashima and it will make some.', playing: n => `${n}!`,
     EASE: {linear: 'steady', in: 'wind-up', out: 'settle', inout: 'smooth'},
     AXIS: {surge: 'sweep', spread: 'spread', yaw: 'twist', stride: 'stride', height: 'height', pitch: 'nose up', roll: 'tilt', lift: 'paw lift'},
