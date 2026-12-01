@@ -300,7 +300,7 @@ function makeSpace(D) {
                                                    [K.FOOT_HALF[0], K.FOOT_HALF[1], K.FOOT_HALF[2]]).map(W) });
       paws.push(W(paw(i, hips[i], feet[i], R)));
     }
-    return { boxes, paws, com: W(com(hips, feet)), q };
+    return { boxes, paws, com: W(com(hips, feet)), q, R, h };
   }
   // ---- map: why each pose in a 2-D slice stands or not
   const ORDER = ["unreachable", "limit", "hip_pair_sum_min_deg", "clearance_mm", "support_margin_mm", "foot_min_deg", "lift"];

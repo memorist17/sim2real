@@ -1845,11 +1845,13 @@ def seen_seq(path):
 
 @functools.cache
 def body_js():
-    """The motion-space renderer (sim/motion_space.js) and its data, for the guest page's
-    picture of the body as the mind believes it to be."""
+    """The motion-space renderer (sim/motion_space.js) and its data, plus the v3 lattice dome
+    (urashima_dome.json), for the guest page's picture of the body as the mind believes it to be."""
     from sim.motion_space import viewer_data
     data = json.dumps(viewer_data(), ensure_ascii=False, separators=(",", ":"))
-    return f"const D = {data};\n{(ROOT / 'sim' / 'motion_space.js').read_text()}\nconst S = makeSpace(D);\n"
+    dome = (Path(__file__).with_name("urashima_dome.json")).read_text().strip()  # the v3 lattice shell
+    return (f"const D = {data};\n{(ROOT / 'sim' / 'motion_space.js').read_text()}\n"
+            f"const S = makeSpace(D);\nconst DOME = {dome};\n")
 
 
 
