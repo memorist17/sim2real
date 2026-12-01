@@ -25,7 +25,7 @@
 * { box-sizing: border-box }
 html { background: var(--night); color: var(--white); -webkit-text-size-adjust: 100% }
 body { margin: 0; font: 17px/1.55 var(--body); min-height: 100vh; background: var(--night) }
-.wrap { max-width: 720px; margin: 0 auto; padding: 12px 14px 80px }
+.wrap { max-width: 480px; margin: 0 auto; padding: 12px 14px 80px }  /* phone width everywhere: the PC shows what a phone shows */
 button, input { font: inherit }
 :focus-visible { outline: 3px solid var(--glass); outline-offset: 3px }
 
@@ -184,7 +184,7 @@ details.table th:first-child, details.table td:first-child { text-align: left }
   radial-gradient(120% 95% at 50% 25%, #F4F6F6 0%, #D5DDE0 55%, #AEBBC1 100%); border: 0;
   border-radius: 18px; overflow: hidden }
 .self svg { display: block; width: 100%; height: auto }
-.self canvas { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 42vh } .self canvas[hidden] { display: none }
+.self canvas { display: block; width: 100%; aspect-ratio: 4 / 3 } .self canvas[hidden] { display: none }
 .self .now { position: absolute; left: 10px; bottom: 10px; margin: 0; padding: 3px 12px; border-radius: 999px; font-weight: 700;
   font-size: 15px; color: var(--white); background: rgba(4, 22, 29, .72); text-align: left }
 .self .now:empty { display: none }
