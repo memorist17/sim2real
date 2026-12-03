@@ -51,6 +51,7 @@ from __future__ import annotations
 import argparse
 import collections
 import gzip
+import ipaddress
 import json
 import math
 import os
@@ -1489,6 +1490,22 @@ def hearer(whisper_cmd, model, language, run=subprocess.run, quiet_rms=150.0):
     return hear
 
 
+TAILNET_NETS = [ipaddress.ip_network(n) for n in ("100.64.0.0/10", "fd7a:115c:a1e0::/48", "127.0.0.0/8", "::1/128")]
+
+
+def from_tailnet(handler):
+    """True for tailnet (and local) visitors, False for the public Funnel. `tailscale serve`
+    marks Funnel traffic with Tailscale-Funnel-Request and passes the visitor's address in
+    X-Forwarded-For (a 100.x tailnet address, or a public one through the Funnel)."""
+    if handler.headers.get("Tailscale-Funnel-Request"):
+        return False
+    who = (handler.headers.get("X-Forwarded-For") or handler.client_address[0]).split(",")[0].strip()
+    try:
+        return any(ipaddress.ip_address(who) in n for n in TAILNET_NETS)
+    except ValueError:
+        return False
+
+
 def serve_guest(port, mind, moments, gate=None, host="127.0.0.1", daily=300, hear=None):
     """The guest page (talk + thought log) for people who walk up to the robot. Only these
     routes exist here, so settings, rumination and the voice body stay on the admin port.
@@ -1510,8 +1527,11 @@ def serve_guest(port, mind, moments, gate=None, host="127.0.0.1", daily=300, hea
 
         def do_GET(self):
             path = self.path.split("?")[0]
-            if path in ("/", "/thoughts"):
-                return self.reply(200, TRACE_PAGE.read_text(), "text/html")  # read per request: edit and reload
+            if path in ("/", "/thoughts"):  # read per request: edit and reload
+                page = TRACE_PAGE.read_text()
+                if from_tailnet(self):  # pads, solo play and typing: tailnet only; the public gets the talk button
+                    page = page.replace('<html lang="ja" id="root">', '<html lang="ja" id="root" data-tailnet>', 1)
+                return self.reply(200, page, "text/html")
             if path == "/trace":
                 return self.reply(200, json.dumps(trace(mind), ensure_ascii=False))
             if path == "/latest":
@@ -1521,6 +1541,8 @@ def serve_guest(port, mind, moments, gate=None, host="127.0.0.1", daily=300, hea
             self.reply(404, "{}")
 
         def do_POST(self):
+            if self.path.split("?")[0] in ("/stand", "/play", "/alone") and not from_tailnet(self):
+                return self.reply(403, "{}")
             if self.path.split("?")[0] in ("/stand", "/play"):  # no model call: a light gate is enough
                 body = self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 2000)).decode(errors="replace")
                 if pad_gate.wait_s() > 0:

@@ -928,3 +928,33 @@ def test_guest_alone_button_switches_solo_play(tmp_path):
         assert not mind.alone
     finally:
         server.shutdown()
+
+
+def test_guest_page_shows_only_the_talk_button_through_the_funnel(tmp_path):
+    import queue
+    import urllib.error
+    import urllib.request
+    mind = sm.Mind(sm.RuleReflex(), sm.Library(), sm.Memory(tmp_path), FakeSpine())
+    server = sm.serve_guest(0, mind, queue.Queue())
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    funnel = {"Tailscale-Funnel-Request": "?1", "X-Forwarded-For": "203.0.113.7"}
+    public = {"X-Forwarded-For": "203.0.113.7"}
+    tailnet = {"X-Forwarded-For": "100.101.102.103", "Tailscale-User-Login": "me@example.com"}
+
+    def page(headers):
+        with urllib.request.urlopen(urllib.request.Request(base + "/", headers=headers)) as r:
+            return 'id="root" data-tailnet' in r.read().decode()
+
+    def post(path, body, headers):
+        return urllib.request.urlopen(urllib.request.Request(base + path, body, headers=headers, method="POST"))
+
+    try:
+        assert page(tailnet) and page({}) and not page(funnel) and not page(public)
+        for headers in (funnel, public):
+            for path in ("/play", "/stand", "/alone"):
+                with pytest.raises(urllib.error.HTTPError) as e:
+                    post(path, b"on", headers)
+                assert e.value.code == 403
+        assert post("/say", "こんにちは".encode(), funnel).status == 202  # talking stays public
+    finally:
+        server.shutdown()

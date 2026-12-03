@@ -159,6 +159,8 @@ details.table summary { cursor: pointer; color: var(--muted) }
 details.table table { border-collapse: collapse; margin-top: 4px; font-variant-numeric: tabular-nums }
 details.table td, details.table th { padding: 2px 12px 2px 0; text-align: right; font-weight: 500 }
 details.table th:first-child, details.table td:first-child { text-align: left }
+/* the public (Funnel) page shows only the talk button; the rest is for tailnet visitors */
+html:not([data-tailnet]) .tailnet-only { display: none !important }
 @media (prefers-reduced-motion: reduce) { .mic.on::after, .status[data-s="busy"] .dot, .ear .said::after { animation: none } }
 </style>
 <body>
@@ -176,14 +178,14 @@ details.table th:first-child, details.table td:first-child { text-align: left }
     <p class="heard" id="now" aria-live="polite"></p>
     <div class="status" id="status" data-s="idle" aria-live="polite"><span class="dot"></span>
       <div><span id="statusText"></span><small id="hint"></small></div></div>
-    <form class="type" id="say"><input id="text" maxlength="200" autocomplete="off" data-t-placeholder="placeholder"><button data-t="send"></button></form>
-    <button class="alone" id="alone" type="button" aria-pressed="false"></button>
-    <p class="alone-hint" data-t="aloneHint"></p>
+    <form class="type tailnet-only" id="say"><input id="text" maxlength="200" autocomplete="off" data-t-placeholder="placeholder"><button data-t="send"></button></form>
+    <button class="alone tailnet-only" id="alone" type="button" aria-pressed="false"></button>
+    <p class="alone-hint tailnet-only" data-t="aloneHint"></p>
   </section>
 
   <section class="mine" id="mine" hidden aria-live="polite"><p class="tagline" data-t="mineLbl"></p><div id="mineCard"></div></section>
 
-  <section class="pads" data-t-aria="padsTitle">
+  <section class="pads tailnet-only" data-t-aria="padsTitle">
     <h2 data-t="padsTitle"></h2>
     <p class="lead" data-t="padNote"></p>
     <div class="knobs">
