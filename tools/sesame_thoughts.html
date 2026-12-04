@@ -162,6 +162,15 @@ details.table th:first-child, details.table td:first-child { text-align: left }
 /* the public (Funnel) page shows only the talk button; the rest is for tailnet visitors */
 html:not([data-tailnet]) .tailnet-only { display: none !important }
 @media (prefers-reduced-motion: reduce) { .mic.on::after, .status[data-s="busy"] .dot, .ear .said::after { animation: none } }
+/* Screen rest for a tablet left on all day (iPad by the robot): after a few quiet minutes the page goes
+   black (OLED pixels off, LCD shows almost nothing) with one dim word that moves every minute so no
+   pixel holds the same image; animations stop and polling slows. A tap, the pedal mic or a new
+   spoken card wakes it. ?sleep=<minutes> sets the delay, ?sleep=0 turns it off. */
+.rest { position: fixed; inset: 0; z-index: 99; background: #000; cursor: pointer }
+.rest[hidden] { display: none }
+.rest span { position: absolute; font: 22px var(--display); letter-spacing: .1em; color: #1A2A2E;
+  transition: left 2s, top 2s }
+body.resting .wrap * { animation: none !important }
 </style>
 <body>
 <div class="wrap">
@@ -203,6 +212,7 @@ html:not([data-tailnet]) .tailnet-only { display: none !important }
     <main id="list"></main>
   </section>
 </div>
+<div class="rest" id="rest" hidden><span id="restWord">URASHIMA</span></div>
 <script>
 // Mounted under a path (tailscale serve /sesame): relative URLs need the trailing slash.
 if (!location.pathname.endsWith('/') && !location.pathname.endsWith('/thoughts'))
@@ -505,7 +515,28 @@ function drawEar(e) {
   $('earLevel').style.width = Math.round((e.level || 0) * 100) + '%';
   $('earSaid').textContent = e.s === 'dropped' ? STR.ear.again : '';
 }
-async function loop() { await refresh(); setTimeout(loop, earBusy || listening ? 300 : 1500) }
+// Screen rest (see .rest in the CSS).
+const restMin = +(new URLSearchParams(location.search).get('sleep') ?? 3);
+let lastTouch = Date.now(), resting = false, restSeen = null;
+function wake() { lastTouch = Date.now(); if (!resting) return; resting = false; $('rest').hidden = true; document.body.classList.remove('resting') }
+function drift() {
+  const w = $('restWord');
+  w.style.left = Math.round(Math.random() * Math.max(0, innerWidth - w.offsetWidth)) + 'px';
+  w.style.top = Math.round(Math.random() * Math.max(0, innerHeight - w.offsetHeight)) + 'px';
+}
+['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(k => addEventListener(k, () => { if (!resting) lastTouch = Date.now() }, {passive: true, capture: true}));
+$('rest').addEventListener('click', ev => { ev.stopPropagation(); wake() });  // the waking tap presses nothing
+let restTick = 0;
+setInterval(() => {
+  const last = lastItems.find(spoken), key = last ? last.t + last.text : '';
+  if (key !== restSeen) { if (restSeen !== null) wake(); restSeen = key }  // someone spoke (pedal, another phone)
+  if (earBusy || listening || mine) wake();
+  if (resting) { if (++restTick % 12 === 0) drift(); return }  // a new spot once a minute
+  if (restMin > 0 && Date.now() - lastTouch > restMin * 60000) {
+    resting = true; restTick = 0; $('rest').hidden = false; document.body.classList.add('resting'); drift();
+  }
+}, 5000);
+async function loop() { await refresh(); setTimeout(loop, earBusy || listening ? 300 : resting ? 5000 : 1500) }
 loop();
 
 // Talking: the browser's speech recognition (needs HTTPS or localhost) turns speech into
