@@ -171,6 +171,9 @@ html:not([data-tailnet]) .tailnet-only { display: none !important }
 .rest span { position: absolute; font: 22px var(--display); letter-spacing: .1em; color: #1A2A2E;
   transition: left 2s, top 2s }
 body.resting .wrap * { animation: none !important }
+/* Pixel shift while awake: the whole page walks a 6 px circle, one step every 30 s, gliding over
+   4 s so nobody sees it move; button edges and big type never sit on the same pixels for long. */
+.wrap { transition: transform 4s ease-in-out }
 </style>
 <body>
 <div class="wrap">
@@ -526,6 +529,11 @@ function drift() {
 }
 ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(k => addEventListener(k, () => { if (!resting) lastTouch = Date.now() }, {passive: true, capture: true}));
 $('rest').addEventListener('click', ev => { ev.stopPropagation(); wake() });  // the waking tap presses nothing
+let shiftStep = 0;
+setInterval(() => {
+  const a = ++shiftStep * Math.PI / 6;  // 12 steps: one loop every 6 minutes
+  document.querySelector('.wrap').style.transform = `translate(${(6 * Math.cos(a)).toFixed(1)}px, ${(6 * Math.sin(a)).toFixed(1)}px)`;
+}, 30000);
 let restTick = 0;
 setInterval(() => {
   const last = lastItems.find(spoken), key = last ? last.t + last.text : '';
